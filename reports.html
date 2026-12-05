@@ -1,0 +1,541 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f6f5f0">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <title>Dog Daily Reports</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: "Segoe UI", sans-serif;
+      color: #23332d;
+      background: #f6f5f0;
+      font-synthesis: none;
+      --muted: #718078;
+      --line: #e4e6df;
+      --green: #356b52;
+      --green-light: #e8f1e9;
+      --red: #a64e40;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      min-width: 320px;
+      min-height: 100vh;
+      margin: 0;
+      padding: 40px 18px;
+      background: radial-gradient(ellipse at 12% 0%, #e8eee5 0, transparent 35%), #f6f5f0;
+    }
+    button, input { font: inherit; }
+    .app { width: min(100%, 860px); margin: 0 auto; }
+    .topline { display: flex; align-items: center; gap: 14px; margin-bottom: 18px; }
+    .mark {
+      display: grid;
+      width: 48px;
+      height: 48px;
+      flex: 0 0 auto;
+      place-items: center;
+      border-radius: 16px;
+      background: #dce9dc;
+      color: var(--green);
+      font-size: 24px;
+    }
+    h1, h2, p { margin-top: 0; }
+    h1 { margin-bottom: 4px; font-size: clamp(22px, 4vw, 29px); letter-spacing: -.03em; }
+    h2 { margin-bottom: 6px; font-size: 18px; letter-spacing: -.015em; }
+    .subtitle { margin-bottom: 0; color: var(--muted); font-size: 14px; }
+    .page-nav {
+      display: flex;
+      gap: 8px;
+      width: fit-content;
+      margin-bottom: 20px;
+      padding: 5px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: #fff;
+    }
+    .page-nav a {
+      padding: 9px 14px;
+      border-radius: 8px;
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 650;
+      text-decoration: none;
+    }
+    .page-nav .account-name { padding: 9px 5px; color: var(--muted); font-size: 12px; }
+    .page-nav a[aria-current="page"] { background: var(--green-light); color: var(--green); }
+    .page-nav a:focus-visible, button:focus-visible, input:focus-visible {
+      outline: 3px solid #6c9d7c;
+      outline-offset: 2px;
+    }
+    .panel {
+      margin-bottom: 18px;
+      padding: clamp(20px, 4vw, 30px);
+      border: 1px solid var(--line);
+      border-radius: 20px;
+      background: #fff;
+      box-shadow: 0 12px 35px #26352b0a;
+    }
+    .section-copy { margin-bottom: 20px; color: var(--muted); font-size: 14px; line-height: 1.5; }
+    .date-field { display: grid; max-width: 360px; gap: 7px; }
+    .date-field label, .email-field label { color: var(--muted); font-size: 12px; font-weight: 650; }
+    .date-field input, .email-field input {
+      width: 100%;
+      min-height: 42px;
+      padding: 9px 11px;
+      border: 1px solid #dce1d9;
+      border-radius: 9px;
+      background: #fff;
+      color: inherit;
+    }
+    .summary {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+      margin-top: 20px;
+    }
+    .stat { padding: 14px 16px; border: 1px solid var(--line); border-radius: 13px; background: #fafaf7; }
+    .stat-label { display: block; margin-bottom: 5px; color: var(--muted); font-size: 12px; }
+    .stat-value { font-size: 23px; font-weight: 700; letter-spacing: -.03em; }
+    .report-list { display: grid; gap: 12px; }
+    .report-card {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 16px;
+      border: 1px solid var(--line);
+      border-radius: 13px;
+      background: #fcfcfa;
+    }
+    .report-card h3 { margin: 0 0 4px; font-size: 14px; }
+    .report-card p { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.5; }
+    .button {
+      min-height: 40px;
+      flex: 0 0 auto;
+      padding: 9px 13px;
+      border: 1px solid #cbdccc;
+      border-radius: 9px;
+      background: #edf4ed;
+      color: #2e6248;
+      font-size: 12px;
+      font-weight: 650;
+      cursor: pointer;
+    }
+    .button:hover:not(:disabled) { background: #e2eee2; }
+    .button:disabled, .date-field input:disabled, .email-field input:disabled {
+      cursor: not-allowed;
+      opacity: .6;
+    }
+    .email-form {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: end;
+      gap: 10px;
+      margin-top: 16px;
+      padding: 16px;
+      border: 1px solid var(--line);
+      border-radius: 13px;
+      background: #fafaf7;
+    }
+    .email-field { display: grid; gap: 7px; }
+    .email-help, .status, .privacy { color: var(--muted); font-size: 12px; line-height: 1.5; }
+    .email-help { grid-column: 1 / -1; margin: -2px 0 0; }
+    .import-panel { margin-top: 16px; padding: 16px; border: 1px solid var(--line); border-radius: 13px; background: #fafaf7; }
+    .import-panel p { margin: 0 0 10px; color: var(--muted); font-size: 12px; line-height: 1.5; }
+    .import-panel input { display: block; margin-bottom: 10px; max-width: 100%; }
+    .status { min-height: 18px; margin: 10px 0 0; }
+    .status.error { color: var(--red); }
+    .privacy { margin: 20px 0 0; text-align: center; }
+    @media (max-width: 580px) {
+      body { padding: 24px 12px; }
+      .summary { grid-template-columns: 1fr; gap: 8px; }
+      .stat { padding: 12px 14px; }
+      .report-card { align-items: stretch; flex-direction: column; }
+      .button { width: 100%; }
+      .email-form { grid-template-columns: 1fr; }
+      .email-help { grid-column: auto; }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <header class="topline">
+      <div class="mark" aria-hidden="true">🐾</div>
+      <div>
+        <h1>Daily Dog Reports</h1>
+        <p class="subtitle">Relationship and training reports together in one place.</p>
+      </div>
+    </header>
+
+    <nav class="page-nav" aria-label="App pages">
+      <a href="index.html">Relationship</a>
+      <a href="training.html">Training</a>
+      <a href="reports.html" aria-current="page">Reports</a>
+      <a href="admin.html" data-admin-link hidden>Accounts</a>
+      <span class="account-name" data-account-name></span>
+      <a href="login.html?logout=1">Sign out</a>
+    </nav>
+
+    <section class="panel" aria-labelledby="date-title">
+      <h2 id="date-title">Choose a report date</h2>
+      <p class="section-copy">Daily reports use your computer's local date and time.</p>
+      <div class="date-field">
+        <label for="report-date">Report date</label>
+        <input id="report-date" type="date" disabled>
+      </div>
+      <div class="summary" aria-live="polite">
+        <div class="stat">
+          <span class="stat-label">Interactions</span>
+          <strong class="stat-value" id="interaction-count">0</strong>
+        </div>
+        <div class="stat">
+          <span class="stat-label">Training sessions</span>
+          <strong class="stat-value" id="training-count">0</strong>
+        </div>
+        <div class="stat">
+          <span class="stat-label">Training minutes</span>
+          <strong class="stat-value" id="training-minutes">0</strong>
+        </div>
+      </div>
+      <p class="status" id="summary-status" role="status" aria-live="polite"></p>
+    </section>
+
+    <section class="panel" aria-labelledby="download-title">
+      <h2 id="download-title">Download reports</h2>
+      <p class="section-copy">Daily reports are readable text files. You can also export the complete training history.</p>
+      <div class="report-list">
+        <article class="report-card">
+          <div>
+            <h3>Relationship report</h3>
+            <p>Interactions, behavior totals, and event times for the selected date.</p>
+          </div>
+          <button class="button" id="download-relationship" type="button" disabled>
+            Download daily TXT
+          </button>
+        </article>
+        <article class="report-card">
+          <div>
+            <h3>Training report</h3>
+            <p>Sessions, activities, outcomes, durations, and notes for the selected date.</p>
+          </div>
+          <button class="button" id="download-training" type="button" disabled>
+            Download daily TXT
+          </button>
+        </article>
+        <article class="report-card">
+          <div>
+            <h3>Full training log</h3>
+            <p>All saved training sessions, regardless of date.</p>
+          </div>
+          <button class="button" id="download-full-training" type="button" disabled>
+            Download full TXT
+          </button>
+        </article>
+        <article class="report-card">
+          <div>
+            <h3>Data backup</h3>
+            <p>Export names and all saved records as a JSON backup for moving to another device.</p>
+          </div>
+          <button class="button" id="download-backup" type="button" disabled>
+            Download backup
+          </button>
+        </article>
+      </div>
+      <p class="status" id="download-status" role="status" aria-live="polite"></p>
+      <div class="import-panel" id="import-panel" hidden>
+        <h2>Import a PC backup</h2>
+        <p>Choose a JSON backup exported from another device or the local PC app. Imported records are merged with this device's records; repeated imports won't duplicate them.</p>
+        <input id="backup-file" type="file" accept=".json,application/json">
+        <button class="button" id="import-backup" type="button" disabled>Import backup</button>
+        <p class="status" id="import-status" role="status" aria-live="polite"></p>
+      </div>
+    </section>
+
+    <section class="panel" aria-labelledby="email-title">
+      <h2 id="email-title">Email both daily reports</h2>
+      <p class="section-copy">Prepare one email containing the selected day's relationship and training summaries.</p>
+      <form class="email-form" id="email-form">
+        <div class="email-field">
+          <label for="email-address">Recipient email address</label>
+          <input id="email-address" name="email" type="email" maxlength="254"
+                 autocomplete="email" placeholder="name@example.com" required disabled>
+        </div>
+        <button class="button" id="prepare-email" type="submit" disabled>
+          Prepare email draft
+        </button>
+        <p class="email-help">Opens a draft in your default email app. Review the recipient and report, then press Send.</p>
+      </form>
+      <p class="status" id="email-status" role="status" aria-live="polite"></p>
+    </section>
+
+    <p class="privacy">Reports use records saved on this device. Email drafts are not sent automatically.</p>
+  </main>
+
+  <script src="storage.js"></script>
+  <script src="pwa-register.js"></script>
+  <script>
+    (() => {
+      const reportDate = document.querySelector("#report-date");
+      const interactionCount = document.querySelector("#interaction-count");
+      const trainingCount = document.querySelector("#training-count");
+      const trainingMinutes = document.querySelector("#training-minutes");
+      const summaryStatus = document.querySelector("#summary-status");
+      const downloadStatus = document.querySelector("#download-status");
+      const emailForm = document.querySelector("#email-form");
+      const emailAddress = document.querySelector("#email-address");
+      const prepareEmailButton = document.querySelector("#prepare-email");
+      const emailStatus = document.querySelector("#email-status");
+      const backupFile = document.querySelector("#backup-file");
+      const importBackupButton = document.querySelector("#import-backup");
+      const importStatus = document.querySelector("#import-status");
+      const importPanel = document.querySelector("#import-panel");
+      const downloadButtons = [
+        document.querySelector("#download-relationship"),
+        document.querySelector("#download-training"),
+        document.querySelector("#download-full-training"),
+        document.querySelector("#download-backup")
+      ];
+      let events = [];
+      let sessions = [];
+      let names = { A: "Dog A", B: "Dog B" };
+
+      function localDateKey(date) {
+        return [
+          date.getFullYear(),
+          String(date.getMonth() + 1).padStart(2, "0"),
+          String(date.getDate()).padStart(2, "0")
+        ].join("-");
+      }
+
+      function getSelectedRange() {
+        const selectedDate = reportDate.value;
+        if (!selectedDate) throw new Error("Choose a date for the report.");
+        const [year, month, day] = selectedDate.split("-").map(Number);
+        const start = new Date(year, month - 1, day);
+        if (localDateKey(start) !== selectedDate) throw new Error("Choose a valid date.");
+        const end = new Date(start);
+        end.setDate(end.getDate() + 1);
+        return {
+          date: selectedDate,
+          start: start.toISOString(),
+          end: end.toISOString()
+        };
+      }
+
+      function selectedData() {
+        const date = reportDate.value;
+        return {
+          events: events.filter((item) => localDateKey(new Date(item.timestamp)) === date),
+          sessions: sessions.filter((item) => localDateKey(new Date(item.timestamp)) === date)
+        };
+      }
+
+      function renderSummary() {
+        const daily = selectedData();
+        interactionCount.textContent = String(daily.events.length);
+        trainingCount.textContent = String(daily.sessions.length);
+        trainingMinutes.textContent = String(
+          daily.sessions.reduce((total, session) => total + session.duration_minutes, 0)
+        );
+      }
+
+      async function loadReports() {
+        try {
+          if (!await DogStorage.requireLogin()) return;
+          const [relationshipState, trainingState] = await Promise.all([
+            DogStorage.getState(),
+            DogStorage.getTrainingState()
+          ]);
+          if (!Array.isArray(relationshipState.events) ||
+              !Array.isArray(trainingState.sessions) ||
+              !relationshipState.names ||
+              typeof relationshipState.names.A !== "string" ||
+              typeof relationshipState.names.B !== "string") {
+            throw new Error("The server returned report data in an unexpected format.");
+          }
+          events = relationshipState.events;
+          sessions = trainingState.sessions;
+          names = relationshipState.names;
+          reportDate.disabled = false;
+          downloadButtons.forEach((button) => { button.disabled = false; });
+          emailAddress.disabled = false;
+          prepareEmailButton.disabled = false;
+          reportDate.disabled = false;
+          importBackupButton.disabled = false;
+          summaryStatus.textContent = "";
+          renderSummary();
+        } catch (error) {
+          summaryStatus.classList.add("error");
+          summaryStatus.textContent =
+            `Couldn't load report data: ${error.message} Start the app with python server.py.`;
+        }
+      }
+
+      async function downloadReport(getBlob, filename, label) {
+        downloadStatus.classList.remove("error");
+        downloadStatus.textContent = `Preparing ${label.toLowerCase()}…`;
+        try {
+          const blob = await getBlob();
+          const downloadUrl = URL.createObjectURL(blob);
+          const link = document.createElement("a");
+          link.href = downloadUrl;
+          link.download = filename;
+          link.click();
+          setTimeout(() => URL.revokeObjectURL(downloadUrl), 1000);
+          downloadStatus.textContent = `Downloaded ${label.toLowerCase()}.`;
+        } catch (error) {
+          downloadStatus.classList.add("error");
+          downloadStatus.textContent = `Couldn't download the report: ${error.message}`;
+        }
+      }
+
+      function formatDateTime(timestamp) {
+        return new Intl.DateTimeFormat(undefined, {
+          dateStyle: "medium",
+          timeStyle: "short"
+        }).format(new Date(timestamp));
+      }
+
+      function prepareEmail(event) {
+        event.preventDefault();
+        if (!emailAddress.reportValidity()) return;
+
+        const daily = selectedData();
+        let relationshipFriendly = 0;
+        let relationshipAggressive = 0;
+        const relationshipLines = daily.events
+          .slice()
+          .sort((a, b) => Date.parse(a.timestamp) - Date.parse(b.timestamp))
+          .map((item, index) => {
+            const other = item.dog === "A" ? "B" : "A";
+            if (item.behavior === "friendly") relationshipFriendly += 1;
+            else relationshipAggressive += 1;
+            return `${index + 1}. ${formatDateTime(item.timestamp)} — ${names[item.dog]} was ${item.behavior} toward ${names[other]}`;
+          });
+
+        const successLabels = {
+          great: "Great",
+          good: "Good",
+          practicing: "Practicing",
+          difficult: "Needs more practice"
+        };
+        const trainingLines = daily.sessions
+          .slice()
+          .sort((a, b) => Date.parse(a.timestamp) - Date.parse(b.timestamp))
+          .map((session, index) => {
+            const participants = session.dog === "both"
+              ? `${names.A} and ${names.B}`
+              : names[session.dog];
+            const details = [
+              `${index + 1}. ${formatDateTime(session.timestamp)} — ${participants}: ${session.activity}`,
+              `   Outcome: ${successLabels[session.success]} | Duration: ${session.duration_minutes} minutes`
+            ];
+            if (session.notes) details.push(`   Notes: ${session.notes}`);
+            return details.join("\n");
+          });
+
+        const body = [
+          `Daily Dog Report — ${reportDate.value}`,
+          "",
+          "RELATIONSHIP",
+          `Interactions: ${daily.events.length}`,
+          `Friendly: ${relationshipFriendly} | Aggressive: ${relationshipAggressive}`,
+          relationshipLines.length ? relationshipLines.join("\n") : "No interactions logged.",
+          "",
+          "TRAINING",
+          `Sessions: ${daily.sessions.length}`,
+          `Total training time: ${daily.sessions.reduce((total, session) =>
+            total + session.duration_minutes, 0)} minutes`,
+          trainingLines.length ? trainingLines.join("\n\n") : "No training sessions logged."
+        ].join("\n");
+        const subject = `Daily dog report — ${reportDate.value}`;
+        const mailto = `mailto:${emailAddress.value.trim()}` +
+          `?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+        const link = document.createElement("a");
+        link.href = mailto;
+        document.body.append(link);
+        link.click();
+        link.remove();
+        emailStatus.classList.remove("error");
+        emailStatus.textContent =
+          "Your combined report draft is ready. Review it in your email app and press Send.";
+      }
+
+      reportDate.value = localDateKey(new Date());
+      reportDate.addEventListener("change", renderSummary);
+      document.querySelector("#download-relationship").addEventListener("click", () => {
+        try {
+          const range = getSelectedRange();
+          downloadReport(
+            () => DogStorage.getRelationshipReport(range.date),
+            `dog-relationship-${range.date}.txt`,
+            "relationship report"
+          );
+        } catch (error) {
+          downloadStatus.classList.add("error");
+          downloadStatus.textContent = error.message;
+        }
+      });
+      document.querySelector("#download-training").addEventListener("click", () => {
+        try {
+          const range = getSelectedRange();
+          downloadReport(
+            () => DogStorage.getDailyTrainingReport(range.date),
+            `dog-training-${range.date}.txt`,
+            "training report"
+          );
+        } catch (error) {
+          downloadStatus.classList.add("error");
+          downloadStatus.textContent = error.message;
+        }
+      });
+      document.querySelector("#download-full-training").addEventListener("click", () => {
+        downloadReport(
+          () => DogStorage.getFullTrainingLog(),
+          "dog-training-log.txt",
+          "full training log"
+        );
+      });
+      document.querySelector("#download-backup").addEventListener("click", () => {
+        downloadReport(
+          () => DogStorage.getBackup(),
+          "dog-relationship-backup.json",
+          "data backup"
+        );
+      });
+      backupFile.addEventListener("change", () => {
+        importBackupButton.disabled = DogStorage.isServerMode || !backupFile.files.length;
+      });
+      importBackupButton.addEventListener("click", async () => {
+        if (DogStorage.isServerMode || !backupFile.files.length) return;
+        importBackupButton.disabled = true;
+        importStatus.classList.remove("error");
+        importStatus.textContent = "Importing backup…";
+        try {
+          const file = backupFile.files[0];
+          if (file.size > 10 * 1024 * 1024) throw new Error("Backup files must be 10 MB or smaller.");
+          const backup = JSON.parse(await file.text());
+          const result = await DogStorage.importBackup(backup);
+          importStatus.textContent =
+            `Imported ${result.events} interactions and ${result.sessions} training sessions.`;
+          await loadReports();
+        } catch (error) {
+          importStatus.classList.add("error");
+          importStatus.textContent = `Couldn't import the backup: ${error.message}`;
+          importBackupButton.disabled = !backupFile.files.length;
+        }
+      });
+      emailForm.addEventListener("submit", prepareEmail);
+      importPanel.hidden = DogStorage.isServerMode;
+      loadReports();
+    })();
+  </script>
+</body>
+</html>

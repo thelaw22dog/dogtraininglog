@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f6f5f0">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <title>Dog Tracker Account</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: "Segoe UI", sans-serif;
+      color: #23332d;
+      background: #f6f5f0;
+      font-synthesis: none;
+      --muted: #718078;
+      --line: #e4e6df;
+      --green: #356b52;
+      --red: #a64e40;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      display: grid;
+      min-width: 320px;
+      min-height: 100vh;
+      margin: 0;
+      padding: 28px 16px;
+      place-items: center;
+      background: radial-gradient(ellipse at 12% 0%, #e8eee5 0, transparent 35%), #f6f5f0;
+    }
+    button, input { font: inherit; }
+    .app { width: min(100%, 460px); }
+    .topline { display: flex; align-items: center; gap: 14px; margin-bottom: 18px; }
+    .mark {
+      display: grid;
+      width: 48px;
+      height: 48px;
+      flex: 0 0 auto;
+      place-items: center;
+      border-radius: 16px;
+      background: #dce9dc;
+      color: var(--green);
+      font-size: 24px;
+    }
+    h1 { margin: 0 0 4px; font-size: clamp(22px, 4vw, 29px); letter-spacing: -.03em; }
+    h2 { margin: 0 0 12px; font-size: 18px; }
+    p { margin-top: 0; }
+    .subtitle, .hint, .privacy { color: var(--muted); font-size: 13px; line-height: 1.5; }
+    .subtitle { margin-bottom: 0; }
+    .panel {
+      margin-bottom: 14px;
+      padding: 22px;
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      background: #fff;
+      box-shadow: 0 12px 35px #26352b0a;
+    }
+    form { display: grid; gap: 12px; }
+    label { color: var(--muted); font-size: 12px; font-weight: 650; }
+    .field { display: grid; gap: 7px; }
+    input {
+      width: 100%;
+      min-height: 42px;
+      padding: 9px 11px;
+      border: 1px solid #dce1d9;
+      border-radius: 9px;
+      background: #fff;
+      color: inherit;
+    }
+    input:focus-visible, button:focus-visible {
+      outline: 3px solid #6c9d7c;
+      outline-offset: 2px;
+    }
+    button {
+      min-height: 42px;
+      padding: 10px 14px;
+      border: 1px solid #cbdccc;
+      border-radius: 9px;
+      background: #edf4ed;
+      color: #2e6248;
+      font-size: 13px;
+      font-weight: 650;
+      cursor: pointer;
+    }
+    button:disabled { cursor: wait; opacity: .6; }
+    .hint { margin: -2px 0 0; font-size: 11px; }
+    .status { min-height: 20px; margin: 10px 0; color: var(--red); font-size: 13px; }
+    .privacy { margin: 0; text-align: center; font-size: 11px; }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <header class="topline">
+      <div class="mark" aria-hidden="true">🐾</div>
+      <div>
+        <h1>Dog Tracker</h1>
+        <p class="subtitle">Sign in or create a local account.</p>
+      </div>
+    </header>
+
+    <p class="status" id="account-status" role="status" aria-live="polite"></p>
+
+    <section class="panel" aria-labelledby="login-title">
+      <h2 id="login-title">Sign in</h2>
+      <form id="login-form">
+        <div class="field">
+          <label for="login-username">Username</label>
+          <input id="login-username" name="username" autocomplete="username"
+                 minlength="3" maxlength="32" required>
+        </div>
+        <div class="field">
+          <label for="login-password">Password</label>
+          <input id="login-password" name="password" type="password"
+                 autocomplete="current-password" minlength="8" maxlength="128" required>
+        </div>
+        <button type="submit">Sign in</button>
+      </form>
+    </section>
+
+    <section class="panel" aria-labelledby="register-title">
+      <h2 id="register-title">Create an account</h2>
+      <form id="register-form">
+        <div class="field">
+          <label for="register-username">Username</label>
+          <input id="register-username" name="username" autocomplete="username"
+                 minlength="3" maxlength="32" pattern="[A-Za-z0-9_.\-]{3,32}" required>
+          <p class="hint">Use 3–32 letters, numbers, dots, underscores, or hyphens.</p>
+        </div>
+        <div class="field">
+          <label for="register-password">Password</label>
+          <input id="register-password" name="password" type="password"
+                 autocomplete="new-password" minlength="8" maxlength="128" required>
+          <p class="hint">Use at least 8 characters. Passwords cannot be reset offline.</p>
+        </div>
+        <button type="submit">Create account</button>
+      </form>
+    </section>
+
+    <p class="privacy">
+      Accounts and records stay in this browser or on this computer; they do not sync.
+      The password is hashed, but local files are not encrypted. Your current records
+      go to the first regular account created; later accounts start empty.
+    </p>
+  </main>
+
+  <script src="storage.js"></script>
+  <script src="pwa-register.js"></script>
+  <script>
+    (() => {
+      const status = document.querySelector("#account-status");
+      const loginForm = document.querySelector("#login-form");
+      const registerForm = document.querySelector("#register-form");
+
+      async function submitAccount(form, action) {
+        const button = form.querySelector("button[type='submit']");
+        const values = new FormData(form);
+        button.disabled = true;
+        status.textContent = "";
+        try {
+          const account = await DogStorage[action](
+            values.get("username"),
+            values.get("password")
+          );
+          window.location.replace(
+            account.is_admin ? "./admin.html" : "./index.html"
+          );
+        } catch (error) {
+          status.textContent = error.message;
+          button.disabled = false;
+        }
+      }
+
+      loginForm.addEventListener("submit", (event) => {
+        event.preventDefault();
+        submitAccount(loginForm, "loginAccount");
+      });
+      registerForm.addEventListener("submit", (event) => {
+        event.preventDefault();
+        submitAccount(registerForm, "registerAccount");
+      });
+
+      async function initialize() {
+        try {
+          if (new URLSearchParams(location.search).get("logout") === "1") {
+            await DogStorage.logoutAccount();
+            status.textContent = "You are signed out.";
+            return;
+          }
+          const account = await DogStorage.getCurrentAccount();
+          if (account) {
+            window.location.replace(
+              account.is_admin ? "./admin.html" : "./index.html"
+            );
+          }
+        } catch (error) {
+          status.textContent = `Couldn't check the account: ${error.message}`;
+        }
+      }
+
+      initialize();
+    })();
+  </script>
+</body>
+</html>

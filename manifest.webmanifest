@@ -1,0 +1,19 @@
+{
+  "id": "./index.html",
+  "name": "Dog Relationship Tracker",
+  "short_name": "Dog Tracker",
+  "description": "Track dog relationships and training sessions on this device.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f6f5f0",
+  "theme_color": "#f6f5f0",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
