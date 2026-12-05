@@ -1,4 +1,4 @@
-const CACHE_NAME = "dog-relationship-tracker-v20";
+const CACHE_NAME = "dog-relationship-tracker-v21";
 const APP_SHELL = [
   "./index.html",
   "./training.html",

@@ -301,9 +301,6 @@
     document.querySelectorAll("[data-account-name]").forEach((element) => {
       element.textContent = `Signed in: ${account.username}`;
     });
-    document.querySelectorAll("[data-admin-link]").forEach((element) => {
-      element.hidden = !account.is_admin;
-    });
     return account;
   }
 
@@ -484,33 +481,6 @@
     } else {
       sessionStorage.removeItem(accountSessionKey);
     }
-  }
-
-  async function getManagedAccounts() {
-    if (!serverMode) {
-      throw new Error("Account administration is only available on the local server.");
-    }
-    const result = await requestJSON("/api/admin/users");
-    return result.users;
-  }
-
-  async function disableAccount(accountId) {
-    if (!serverMode) {
-      throw new Error("Account administration is only available on the local server.");
-    }
-    return requestJSON(`/api/admin/users/${encodeURIComponent(accountId)}`, {
-      method: "DELETE"
-    });
-  }
-
-  async function enableAccount(accountId) {
-    if (!serverMode) {
-      throw new Error("Account administration is only available on the local server.");
-    }
-    return requestJSON(
-      `/api/admin/users/${encodeURIComponent(accountId)}/enable`,
-      { method: "POST" }
-    );
   }
 
   async function getState() {
@@ -1019,9 +989,6 @@
     registerAccount,
     loginAccount,
     logoutAccount,
-    getManagedAccounts,
-    disableAccount,
-    enableAccount,
     getState,
     getTrainingState,
     saveDogs,

@@ -145,13 +145,11 @@
         button.disabled = true;
         status.textContent = "";
         try {
-          const account = await DogStorage[action](
+          await DogStorage[action](
             values.get("username"),
             values.get("password")
           );
-          window.location.replace(
-            account.is_admin ? "./admin.html" : "./index.html"
-          );
+          window.location.replace("./index.html");
         } catch (error) {
           status.textContent = error.message;
           button.disabled = false;
@@ -172,9 +170,7 @@
           }
           const account = await DogStorage.getCurrentAccount();
           if (account) {
-            window.location.replace(
-              account.is_admin ? "./admin.html" : "./index.html"
-            );
+            window.location.replace("./index.html");
           }
         } catch (error) {
           status.textContent = `Couldn't check the account: ${error.message}`;

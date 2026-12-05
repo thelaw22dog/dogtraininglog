@@ -128,7 +128,7 @@
     <p class="privacy">
       Accounts and records do not sync between devices. The password is hashed, but
       local files are not encrypted. Existing unassigned records go to the first
-      regular account; later accounts start empty. <a href="login.html">Return to sign in</a>.
+      account; later accounts start empty. <a href="login.html">Return to sign in</a>.
     </p>
   </main>
 
@@ -146,13 +146,11 @@
         button.disabled = true;
         status.textContent = "";
         try {
-          const account = await DogStorage.registerAccount(
+          await DogStorage.registerAccount(
             values.get("username"),
             values.get("password")
           );
-          window.location.replace(
-            account.is_admin ? "./admin.html" : "./index.html"
-          );
+          window.location.replace("./index.html");
         } catch (error) {
           status.textContent = error.message;
           button.disabled = false;
@@ -163,9 +161,7 @@
         try {
           const account = await DogStorage.getCurrentAccount();
           if (account) {
-            window.location.replace(
-              account.is_admin ? "./admin.html" : "./index.html"
-            );
+            window.location.replace("./index.html");
           }
         } catch (error) {
           status.textContent = `Couldn't check the account: ${error.message}`;

@@ -10,16 +10,7 @@ A local app for recording interactions involving up to four dogs and keeping tra
 
 The app and database are available only on this computer by default. Keep the terminal open while using the app; press `Ctrl+C` to stop it.
 
-On first use, create a local username and password. Existing PC records are assigned to the first regular account; later accounts start with separate, empty records. Passwords are stored as salted hashes, but the local database itself is not encrypted. Accounts do not sync between devices, and there is no offline password reset.
-
-### Administrator account management
-
-Create an administrator from a terminal on the computer that runs the Python app:
-
-1. Run `python server.py --create-admin` from this folder and follow the prompts. The command creates the account in the local database and exits; the password is entered privately and is not stored in the command history.
-2. Sign in with that administrator account. If the app is already running, it can remain open.
-
-Administrators can view usernames and account creation dates, disable sign-in, and re-enable accounts from the **Accounts** page. Disabling an account keeps its dog records and immediately signs it out. Administrators cannot disable their own account or another administrator; create another administrator from the local command if needed. The first regular account, not the administrator, claims any existing unassigned PC records. Account management is available only through the local Python app, not the standalone PWA.
+On first use, create a local username and password. Existing PC records are assigned to the first account; later accounts start with separate, empty records. Passwords are stored as salted hashes, but the local database itself is not encrypted. Accounts do not sync between devices, and there is no offline password reset.
 
 ## Test from an iPhone on home Wi-Fi
 
