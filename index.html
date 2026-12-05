@@ -9,7 +9,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
-  <title>Dog Relationship Tracker</title>
+  <title>Dog Interaction Tracker</title>
   <style>
     :root {
       color-scheme: light;
@@ -37,7 +37,8 @@
         #f6f5f0;
     }
 
-    button { font: inherit; }
+    button, input, select, textarea { font: inherit; }
+    [hidden] { display: none !important; }
 
     .app {
       width: min(100%, 860px);
@@ -69,6 +70,7 @@
 
     .page-nav {
       display: flex;
+      flex-wrap: wrap;
       gap: 8px;
       margin-bottom: 20px;
       padding: 5px;
@@ -149,10 +151,16 @@
       border-radius: 15px;
       background: #fcfcfa;
     }
+    .interaction-selectors {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+      margin-bottom: 16px;
+    }
 
     .name-field { display: grid; gap: 7px; }
     .name-field label { color: var(--muted); font-size: 12px; font-weight: 650; }
-    .name-field input {
+    .name-field input, .name-field select {
       width: 100%;
       min-height: 42px;
       padding: 9px 11px;
@@ -163,7 +171,10 @@
       font: inherit;
     }
 
-    .name-field input:focus-visible { outline: 3px solid #6c9d7c; outline-offset: 2px; }
+    .name-field input:focus-visible, .name-field select:focus-visible {
+      outline: 3px solid #6c9d7c;
+      outline-offset: 2px;
+    }
     .save-names {
       grid-column: 1 / -1;
       justify-self: end;
@@ -272,7 +283,58 @@
     .event-indicator.is-aggressive { background: var(--red); }
     .event-content { min-width: 0; flex: 1; }
     .event-title { margin: 0 0 4px; font-size: 14px; font-weight: 650; }
+    .event-comments {
+      margin: 0 0 5px;
+      font-size: 13px;
+      line-height: 1.45;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
     .event-time { color: var(--muted); font-size: 12px; }
+    .interaction-dialog {
+      width: min(480px, calc(100% - 28px));
+      padding: 24px;
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      color: inherit;
+      box-shadow: 0 18px 55px #14201a33;
+    }
+    .interaction-dialog::backdrop { background: #14201a88; }
+    .interaction-dialog h2 { margin: 0 0 7px; }
+    .interaction-dialog p { color: var(--muted); font-size: 13px; line-height: 1.5; }
+    .interaction-dialog label { display: block; margin-bottom: 7px; font-size: 12px; font-weight: 650; }
+    .interaction-dialog textarea {
+      width: 100%;
+      min-height: 130px;
+      padding: 10px 11px;
+      border: 1px solid #dce1d9;
+      border-radius: 9px;
+      color: inherit;
+      resize: vertical;
+    }
+    .dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+    .dialog-actions button {
+      min-height: 40px;
+      padding: 9px 13px;
+      border: 1px solid #cbdccc;
+      border-radius: 9px;
+      background: #edf4ed;
+      color: #2e6248;
+      font: inherit;
+      font-size: 13px;
+      font-weight: 650;
+      cursor: pointer;
+    }
+    .dialog-actions .dialog-cancel {
+      border-color: var(--line);
+      background: #fff;
+      color: var(--muted);
+    }
+    .dialog-actions button:disabled { cursor: not-allowed; opacity: .6; }
+    .dialog-actions button:focus-visible, .interaction-dialog textarea:focus-visible {
+      outline: 3px solid #6c9d7c;
+      outline-offset: 2px;
+    }
     .delete {
       padding: 7px 9px;
       border: 1px solid var(--line);
@@ -314,6 +376,7 @@
       .marker-groups { grid-template-columns: 1fr; }
       .action-groups { grid-template-columns: 1fr; }
       .dog-names { grid-template-columns: 1fr; }
+      .interaction-selectors { grid-template-columns: 1fr; }
       .save-names { grid-column: auto; justify-self: stretch; }
       .stats { gap: 8px; }
       .stat { padding: 12px 10px; }
@@ -327,30 +390,20 @@
     <header class="topline">
       <div class="mark" aria-hidden="true">🐾</div>
       <div>
-        <h1>Dog Relationship Tracker</h1>
-        <p class="subtitle">Small moments help tell the bigger story.</p>
+        <h1>Dog Interaction Tracker</h1>
+        <p class="subtitle">Record interactions and the little wins.</p>
       </div>
     </header>
 
     <section class="marker-panel" aria-labelledby="marker-title">
       <h2 id="marker-title">Today's interaction markers</h2>
-      <div class="marker-groups">
-        <div class="marker-group" role="group" aria-labelledby="marker-dog-a-title">
-          <strong class="marker-dog-name" id="marker-dog-a-title">Dog A</strong>
-          <div class="marker-list" id="dog-a-markers" role="list"
-               aria-label="Dog A's saved interactions" aria-live="polite"></div>
-        </div>
-        <div class="marker-group" role="group" aria-labelledby="marker-dog-b-title">
-          <strong class="marker-dog-name" id="marker-dog-b-title">Dog B</strong>
-          <div class="marker-list" id="dog-b-markers" role="list"
-               aria-label="Dog B's saved interactions" aria-live="polite"></div>
-        </div>
-      </div>
+      <div class="marker-groups" id="marker-groups"></div>
     </section>
 
     <nav class="page-nav" aria-label="App pages">
-      <a href="index.html" aria-current="page">Relationship</a>
+      <a href="index.html" aria-current="page">Interactions</a>
       <a href="training.html">Training</a>
+      <a href="settings.html">Settings</a>
       <a href="reports.html">Reports</a>
       <a href="admin.html" data-admin-link hidden>Accounts</a>
       <span class="account-name" data-account-name></span>
@@ -361,50 +414,46 @@
       <div class="section-heading">
         <h2 id="log-title">Log an interaction</h2>
       </div>
-      <p class="section-copy">Choose who initiated the interaction and how it went. The date and time are added automatically.</p>
+      <p class="section-copy">Choose which dog was involved, what it interacted with, and how it went. The date and time are added automatically.</p>
 
-      <p class="notice" id="notice" role="status" aria-live="polite"></p>
+      <p class="notice" id="relationship-notice" role="status" aria-live="polite"></p>
 
-      <div class="dog-names" aria-label="Dog names">
+      <div class="interaction-selectors" aria-label="Interaction details">
         <div class="name-field">
-          <label for="dog-a-name">Dog A's name</label>
-          <input id="dog-a-name" type="text" maxlength="40" autocomplete="off" value="Dog A" disabled>
+          <label for="acting-dog">Which dog acted?</label>
+          <select id="acting-dog" disabled></select>
         </div>
         <div class="name-field">
-          <label for="dog-b-name">Dog B's name</label>
-          <input id="dog-b-name" type="text" maxlength="40" autocomplete="off" value="Dog B" disabled>
+          <label for="interaction-context">What was involved?</label>
+          <select id="interaction-context" disabled></select>
         </div>
-        <button class="save-names" id="save-names" type="button" disabled>Save names</button>
       </div>
 
-      <div class="action-groups">
-        <section class="dog-group" aria-labelledby="dog-a-title">
-          <h3 id="dog-a-title">Dog A</h3>
-          <p class="direction" id="dog-a-direction">Dog A's behavior toward Dog B</p>
-          <div class="actions">
-            <button class="action friendly" type="button" data-dog="A" data-behavior="friendly" disabled>
-              <span class="action-symbol" aria-hidden="true">♥</span><span class="action-label">Friendly toward Dog B</span>
-            </button>
-            <button class="action aggressive" type="button" data-dog="A" data-behavior="aggressive" disabled>
-              <span class="action-symbol" aria-hidden="true">!</span><span class="action-label">Aggressive toward Dog B</span>
-            </button>
-          </div>
-        </section>
-
-        <section class="dog-group" aria-labelledby="dog-b-title">
-          <h3 id="dog-b-title">Dog B</h3>
-          <p class="direction" id="dog-b-direction">Dog B's behavior toward Dog A</p>
-          <div class="actions">
-            <button class="action friendly" type="button" data-dog="B" data-behavior="friendly" disabled>
-              <span class="action-symbol" aria-hidden="true">♥</span><span class="action-label">Friendly toward Dog A</span>
-            </button>
-            <button class="action aggressive" type="button" data-dog="B" data-behavior="aggressive" disabled>
-              <span class="action-symbol" aria-hidden="true">!</span><span class="action-label">Aggressive toward Dog A</span>
-            </button>
-          </div>
-        </section>
+      <div class="actions">
+        <button class="action friendly" type="button" data-behavior="friendly" disabled>
+          <span class="action-symbol" aria-hidden="true">♥</span>Friendly interaction
+        </button>
+        <button class="action aggressive" type="button" data-behavior="aggressive" disabled>
+          <span class="action-symbol" aria-hidden="true">!</span>Aggressive interaction
+        </button>
       </div>
     </section>
+
+    <dialog class="interaction-dialog" id="aggressive-dialog" aria-labelledby="aggressive-dialog-title">
+      <form id="aggressive-form">
+        <h2 id="aggressive-dialog-title">Add a comment</h2>
+        <p>Describe what happened during this aggressive interaction. Comments are optional.</p>
+        <label for="aggressive-comments">Comments</label>
+        <textarea id="aggressive-comments" maxlength="1000"
+                  placeholder="What happened? Include any helpful details."></textarea>
+        <p class="field-help">Up to 1000 characters.</p>
+        <p class="notice" id="aggressive-dialog-status" role="status" aria-live="polite"></p>
+        <div class="dialog-actions">
+          <button class="dialog-cancel" id="cancel-aggressive" type="button">Cancel</button>
+          <button id="save-aggressive" type="submit">Save aggressive interaction</button>
+        </div>
+      </form>
+    </dialog>
 
     <section class="panel" aria-labelledby="history-title">
       <div class="section-heading">
@@ -434,7 +483,7 @@
       </div>
     </section>
 
-    <p class="privacy">Interactions and dog names are saved on this device. Use the Reports page for daily reports.</p>
+    <p class="privacy">Interactions, dog names, and choices are saved on this device. Use Reports for exports and back up your data regularly.</p>
   </main>
 
   <script src="storage.js"></script>
@@ -442,58 +491,53 @@
   <script>
     (() => {
       const eventList = document.querySelector("#event-list");
-      const notice = document.querySelector("#notice");
-      const buttons = Array.from(document.querySelectorAll("[data-dog][data-behavior]"));
-      const nameInputs = {
-        A: document.querySelector("#dog-a-name"),
-        B: document.querySelector("#dog-b-name")
-      };
-      const saveNamesButton = document.querySelector("#save-names");
+      const markerGroups = document.querySelector("#marker-groups");
+      const notice = document.querySelector("#relationship-notice");
+      const buttons = Array.from(document.querySelectorAll("[data-behavior]"));
+      const actingDog = document.querySelector("#acting-dog");
+      const interactionContext = document.querySelector("#interaction-context");
+      const aggressiveDialog = document.querySelector("#aggressive-dialog");
+      const aggressiveForm = document.querySelector("#aggressive-form");
+      const aggressiveComments = document.querySelector("#aggressive-comments");
+      const aggressiveDialogStatus = document.querySelector("#aggressive-dialog-status");
+      const saveAggressiveButton = document.querySelector("#save-aggressive");
+      const cancelAggressiveButton = document.querySelector("#cancel-aggressive");
       let events = [];
       let dogNames = { A: "Dog A", B: "Dog B" };
+      let activeDogs = [];
 
       function setControlsEnabled(enabled) {
         buttons.forEach((button) => { button.disabled = !enabled; });
-        Object.values(nameInputs).forEach((input) => { input.disabled = !enabled; });
-        saveNamesButton.disabled = !enabled;
+        actingDog.disabled = !enabled;
+        interactionContext.disabled = !enabled;
       }
 
-      async function saveNames() {
-        const names = {
-          A: nameInputs.A.value.trim(),
-          B: nameInputs.B.value.trim()
-        };
-        if (!names.A || !names.B) {
-          notice.textContent = "Enter a name for both dogs before saving.";
-          return;
-        }
-        try {
-          const result = await DogStorage.saveNames(names);
-          dogNames = result.names;
-          nameInputs.A.value = dogNames.A;
-          nameInputs.B.value = dogNames.B;
-          notice.textContent = "";
-          updateDogLabels();
-          render();
-        } catch (error) {
-          notice.textContent = `Couldn't save dog names: ${error.message}`;
-        }
-      }
-
-      function updateDogLabels() {
-        document.querySelector("#dog-a-title").textContent = dogNames.A;
-        document.querySelector("#dog-b-title").textContent = dogNames.B;
-        document.querySelector("#dog-a-direction").textContent =
-          `${dogNames.A}'s behavior toward ${dogNames.B}`;
-        document.querySelector("#dog-b-direction").textContent =
-          `${dogNames.B}'s behavior toward ${dogNames.A}`;
-        buttons.forEach((button) => {
-          const dog = button.dataset.dog;
-          const otherDog = dog === "A" ? "B" : "A";
-          const behavior = button.dataset.behavior === "friendly" ? "Friendly" : "Aggressive";
-          button.querySelector(".action-label").textContent =
-            `${behavior} toward ${dogNames[otherDog]}`;
+      function populateDogSelector() {
+        const selectedId = actingDog.value || "A";
+        actingDog.replaceChildren();
+        activeDogs.forEach((dog) => {
+          const option = document.createElement("option");
+          option.value = dog.id;
+          option.textContent = dog.name;
+          actingDog.append(option);
         });
+        if (activeDogs.some((dog) => dog.id === selectedId)) {
+          actingDog.value = selectedId;
+        }
+      }
+
+      function populateInteractionContexts(contexts) {
+        const selectedContext = interactionContext.value || contexts[0];
+        interactionContext.replaceChildren();
+        contexts.forEach((context) => {
+          const option = document.createElement("option");
+          option.value = context;
+          option.textContent = context;
+          interactionContext.append(option);
+        });
+        if (contexts.includes(selectedContext)) {
+          interactionContext.value = selectedContext;
+        }
       }
 
       function localDateKey(date) {
@@ -511,16 +555,25 @@
       }
 
       function renderInteractionMarkers(todayEvents) {
-        const dogs = ["A", "B"];
         const orderedEvents = [...todayEvents]
           .sort((a, b) => Date.parse(a.timestamp) - Date.parse(b.timestamp));
-        dogs.forEach((dog) => {
-          const markerList = document.querySelector(`#dog-${dog.toLowerCase()}-markers`);
-          const dogName = dogNames[dog];
-          markerList.replaceChildren();
-          markerList.setAttribute("aria-label", `${dogName}'s saved interactions`);
-          document.querySelector(`#marker-dog-${dog.toLowerCase()}-title`).textContent = dogName;
-          const dogEvents = orderedEvents.filter((item) => item.dog === dog);
+        markerGroups.replaceChildren();
+        activeDogs.forEach((dog) => {
+          const group = document.createElement("div");
+          group.className = "marker-group";
+          group.setAttribute("role", "group");
+          group.setAttribute("aria-label", `${dog.name}'s interactions today`);
+          const dogLabel = document.createElement("strong");
+          dogLabel.className = "marker-dog-name";
+          dogLabel.textContent = dog.name;
+          const markerList = document.createElement("div");
+          markerList.className = "marker-list";
+          markerList.setAttribute("role", "list");
+          markerList.setAttribute("aria-label", `${dog.name}'s saved interactions`);
+          markerList.setAttribute("aria-live", "polite");
+          group.append(dogLabel, markerList);
+          markerGroups.append(group);
+          const dogEvents = orderedEvents.filter((item) => item.dog === dog.id);
           if (dogEvents.length === 0) {
             const empty = document.createElement("span");
             empty.className = "marker-empty";
@@ -533,7 +586,9 @@
             const friendly = item.behavior === "friendly";
             const marker = document.createElement("span");
             const behavior = friendly ? "Friendly" : "Aggressive";
-            const label = `${dogName}: ${behavior} interaction`;
+            const label = item.interaction_context
+              ? `${dog.name}: ${behavior} interaction with ${item.interaction_context}`
+              : `${dog.name}: ${behavior} toward ${dogNames[item.other_dog] || item.other_dog}`;
             marker.className = `interaction-marker ${friendly ? "is-friendly" : "is-aggressive"}`;
             marker.setAttribute("role", "listitem");
             marker.setAttribute("aria-label", label);
@@ -549,14 +604,23 @@
           if (!await DogStorage.requireLogin()) return;
           const state = await DogStorage.getState();
           if (!Array.isArray(state.events) || !state.names ||
-              typeof state.names.A !== "string" || typeof state.names.B !== "string") {
+              typeof state.names.A !== "string" || typeof state.names.B !== "string" ||
+              !Array.isArray(state.dogs) || !Array.isArray(state.interaction_contexts) ||
+              state.interaction_contexts.length === 0) {
             throw new Error("The server returned data in an unexpected format.");
           }
-          events = state.events;
+          events = state.events.map((item) => ({
+            ...item,
+            other_dog: item.other_dog ||
+              (item.interaction_context ? "" : item.dog === "A" ? "B" : "A")
+          }));
           dogNames = state.names;
-          nameInputs.A.value = dogNames.A;
-          nameInputs.B.value = dogNames.B;
-          updateDogLabels();
+          activeDogs = state.dogs.filter((dog) => dog.active);
+          if (activeDogs.length < 1 || activeDogs.length > 4) {
+            throw new Error("The saved dog list must contain between one and four active dogs.");
+          }
+          populateDogSelector();
+          populateInteractionContexts(state.interaction_contexts);
           setControlsEnabled(true);
           notice.textContent = "";
           render();
@@ -582,7 +646,7 @@
         if (events.length === 0) {
           const empty = document.createElement("div");
           empty.className = "empty";
-          empty.textContent = "No interactions logged yet. Use one of the buttons above to record a moment between the dogs.";
+          empty.textContent = "No interactions logged yet. Choose a dog and what was involved, then record how it went.";
           eventList.append(empty);
           return;
         }
@@ -600,13 +664,24 @@
 
           const title = document.createElement("p");
           title.className = "event-title";
-          const otherDog = item.dog === "A" ? "B" : "A";
-          title.textContent = `${dogNames[item.dog]} was ${item.behavior} toward ${dogNames[otherDog]}`;
+          const actorName = dogNames[item.dog] || item.dog;
+          title.textContent = item.interaction_context
+            ? `${actorName} had a ${item.behavior} interaction with ${item.interaction_context}`
+            : `${actorName} was ${item.behavior} toward ${dogNames[item.other_dog] || item.other_dog}`;
 
           const time = document.createElement("time");
           time.className = "event-time";
           time.dateTime = item.timestamp;
           time.textContent = formatDateTime(item.timestamp);
+
+          if (item.comments) {
+            const comments = document.createElement("p");
+            comments.className = "event-comments";
+            comments.textContent = item.comments;
+            content.append(title, comments, time);
+          } else {
+            content.append(title, time);
+          }
 
           const remove = document.createElement("button");
           remove.className = "delete";
@@ -615,32 +690,74 @@
           remove.setAttribute("aria-label", `Remove interaction: ${title.textContent}`);
           remove.dataset.removeId = item.id;
 
-          content.append(title, time);
           event.append(indicator, content, remove);
           eventList.append(event);
         });
       }
 
+      async function saveInteraction(behavior, comments, statusElement) {
+        setControlsEnabled(false);
+        statusElement.textContent = "";
+        try {
+          const event = await DogStorage.createEvent({
+            dog: actingDog.value,
+            interaction_context: interactionContext.value,
+            behavior,
+            comments
+          });
+          events.unshift(event);
+          notice.textContent = "";
+          render();
+          return true;
+        } catch (error) {
+          statusElement.textContent = `Couldn't save this interaction: ${error.message}`;
+          return false;
+        } finally {
+          setControlsEnabled(true);
+        }
+      }
+
       buttons.forEach((button) => {
         button.addEventListener("click", () => {
-          DogStorage.createEvent({
-            dog: button.dataset.dog,
-            behavior: button.dataset.behavior
-          }).then((event) => {
-            events.unshift(event);
-            notice.textContent = "";
-            render();
-          }).catch((error) => {
-            notice.textContent = `Couldn't save this interaction: ${error.message}`;
-          });
+          if (button.dataset.behavior === "aggressive") {
+            aggressiveComments.value = "";
+            aggressiveDialogStatus.textContent = "";
+            aggressiveDialog.showModal();
+            aggressiveComments.focus();
+            return;
+          }
+          saveInteraction(button.dataset.behavior, "", notice);
         });
       });
 
-      saveNamesButton.addEventListener("click", saveNames);
-      Object.values(nameInputs).forEach((input) => {
-        input.addEventListener("keydown", (event) => {
-          if (event.key === "Enter") saveNames();
-        });
+      aggressiveForm.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        saveAggressiveButton.disabled = true;
+        cancelAggressiveButton.disabled = true;
+        const saved = await saveInteraction(
+          "aggressive",
+          aggressiveComments.value.trim(),
+          aggressiveDialogStatus
+        );
+        if (saved) {
+          aggressiveDialog.close();
+        } else {
+          saveAggressiveButton.disabled = false;
+          cancelAggressiveButton.disabled = false;
+        }
+      });
+
+      cancelAggressiveButton.addEventListener("click", () => {
+        aggressiveDialog.close();
+      });
+      aggressiveDialog.addEventListener("cancel", (event) => {
+        if (saveAggressiveButton.disabled) event.preventDefault();
+      });
+      aggressiveDialog.addEventListener("close", () => {
+        aggressiveComments.value = "";
+        aggressiveDialogStatus.textContent = "";
+        saveAggressiveButton.disabled = false;
+        cancelAggressiveButton.disabled = false;
       });
 
       eventList.addEventListener("click", (event) => {

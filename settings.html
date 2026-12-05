@@ -1,0 +1,395 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f6f5f0">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <title>Dog Tracker Settings</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: "Segoe UI", sans-serif;
+      color: #23332d;
+      background: #f6f5f0;
+      font-synthesis: none;
+      --muted: #718078;
+      --line: #e4e6df;
+      --green: #356b52;
+      --green-light: #e8f1e9;
+      --red: #a64e40;
+    }
+    * { box-sizing: border-box; }
+    body {
+      min-width: 320px;
+      min-height: 100vh;
+      margin: 0;
+      padding: 40px 18px;
+      background: radial-gradient(ellipse at 12% 0%, #e8eee5 0, transparent 35%), #f6f5f0;
+    }
+    button, input, textarea { font: inherit; }
+    .app { width: min(100%, 860px); margin: 0 auto; }
+    .topline { display: flex; align-items: center; gap: 14px; margin-bottom: 18px; }
+    .mark {
+      display: grid;
+      width: 48px;
+      height: 48px;
+      flex: 0 0 auto;
+      place-items: center;
+      border-radius: 16px;
+      background: #dce9dc;
+      color: var(--green);
+      font-size: 24px;
+    }
+    h1, h2, p { margin-top: 0; }
+    h1 { margin-bottom: 4px; font-size: clamp(22px, 4vw, 29px); letter-spacing: -.03em; }
+    h2 { margin-bottom: 10px; font-size: 18px; }
+    .subtitle { margin-bottom: 0; color: var(--muted); font-size: 14px; }
+    .page-nav {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 20px;
+      padding: 5px;
+      width: fit-content;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: #fff;
+    }
+    .page-nav a {
+      padding: 9px 14px;
+      border-radius: 8px;
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 650;
+      text-decoration: none;
+    }
+    .page-nav a[aria-current="page"] { background: var(--green-light); color: var(--green); }
+    .page-nav .account-name { padding: 9px 5px; color: var(--muted); font-size: 12px; }
+    .page-nav a:focus-visible, button:focus-visible, input:focus-visible,
+    textarea:focus-visible {
+      outline: 3px solid #6c9d7c;
+      outline-offset: 2px;
+    }
+    .panel {
+      margin-bottom: 18px;
+      padding: clamp(20px, 4vw, 30px);
+      border: 1px solid var(--line);
+      border-radius: 20px;
+      background: #fff;
+      box-shadow: 0 12px 35px #26352b0a;
+    }
+    .section-copy, .help { color: var(--muted); font-size: 14px; line-height: 1.5; }
+    .dog-list { display: grid; gap: 10px; margin: 18px 0; }
+    .dog-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: end;
+      gap: 10px;
+      padding: 13px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: #fcfcfa;
+    }
+    .field { display: grid; gap: 7px; }
+    label { color: var(--muted); font-size: 12px; font-weight: 650; }
+    input {
+      width: 100%;
+      min-height: 42px;
+      padding: 9px 11px;
+      border: 1px solid #dce1d9;
+      border-radius: 9px;
+      background: #fff;
+      color: inherit;
+    }
+    textarea {
+      width: 100%;
+      min-height: 150px;
+      padding: 10px 11px;
+      border: 1px solid #dce1d9;
+      border-radius: 9px;
+      background: #fff;
+      color: inherit;
+      line-height: 1.5;
+      resize: vertical;
+    }
+    .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+    button {
+      min-height: 40px;
+      padding: 9px 13px;
+      border: 1px solid #cbdccc;
+      border-radius: 9px;
+      background: #edf4ed;
+      color: #2e6248;
+      font-size: 13px;
+      font-weight: 650;
+      cursor: pointer;
+    }
+    button:disabled { cursor: not-allowed; opacity: .6; }
+    .remove-dog {
+      border-color: #f0dcd6;
+      background: #f8ece8;
+      color: #934638;
+    }
+    .status { min-height: 20px; margin: 10px 0; color: var(--red); font-size: 13px; }
+    .status.is-success { color: var(--green); }
+    .privacy { margin: 0; color: var(--muted); text-align: center; font-size: 12px; line-height: 1.5; }
+    @media (max-width: 580px) {
+      body { padding: 24px 12px; }
+      .dog-row { grid-template-columns: 1fr; }
+      .dog-row .remove-dog { width: 100%; }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <header class="topline">
+      <div class="mark" aria-hidden="true">🐾</div>
+      <div>
+        <h1>Dog Tracker Settings</h1>
+        <p class="subtitle">Manage the dogs in your tracker.</p>
+      </div>
+    </header>
+
+    <nav class="page-nav" aria-label="App pages">
+      <a href="index.html">Interactions</a>
+      <a href="training.html">Training</a>
+      <a href="settings.html" aria-current="page">Settings</a>
+      <a href="reports.html">Reports</a>
+      <a href="admin.html" data-admin-link hidden>Accounts</a>
+      <span class="account-name" data-account-name></span>
+      <a href="login.html?logout=1">Sign out</a>
+    </nav>
+
+    <section class="panel" aria-labelledby="dogs-title">
+      <h2 id="dogs-title">Dog names</h2>
+      <p class="section-copy">
+        Keep Dog A active. Rename Dog B or remove any dog; you can add dogs up to four
+        active total. Removed dogs stay in past interaction and training history.
+      </p>
+      <p class="status" id="settings-status" role="status" aria-live="polite"></p>
+      <form id="dogs-form">
+        <div class="dog-list" id="dog-list"></div>
+        <div class="actions">
+          <button type="button" id="add-dog">Add another dog</button>
+          <button type="submit" id="save-dogs">Save changes</button>
+        </div>
+      </form>
+
+    </section>
+
+    <section class="panel" aria-labelledby="interaction-contexts-title">
+      <h2 id="interaction-contexts-title">Interaction choices</h2>
+      <p class="section-copy">Manage the options shown on the Tracker. Enter 1–30 choices, one per line; each can be up to 40 characters.</p>
+      <form id="interaction-contexts-form">
+        <div class="field">
+          <label for="interaction-contexts">What could be involved in an interaction?</label>
+          <textarea id="interaction-contexts" maxlength="1250" required disabled></textarea>
+        </div>
+        <p class="status" id="interaction-contexts-status" role="status" aria-live="polite"></p>
+        <div class="actions">
+          <button type="submit" id="save-interaction-contexts" disabled>Save interaction choices</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="panel" aria-labelledby="training-activities-title">
+      <h2 id="training-activities-title">Training activities</h2>
+      <p class="section-copy">
+        Edit the activities shown in the Training dropdown. Enter up to 30 activities,
+        one per line; each can be up to 80 characters. “Other” is always available for a custom activity.
+      </p>
+      <form id="training-activities-form">
+        <div class="field">
+          <label for="training-activities">Available training activities</label>
+          <textarea id="training-activities" maxlength="2429" disabled></textarea>
+        </div>
+        <p class="status" id="training-activities-status" role="status" aria-live="polite"></p>
+        <div class="actions">
+          <button type="submit" id="save-training-activities" disabled>Save training activities</button>
+        </div>
+      </form>
+    </section>
+
+    <p class="privacy">Dog names, interaction choices, training activities, and records are saved with this account on this device or local computer.</p>
+  </main>
+
+  <script src="storage.js"></script>
+  <script src="pwa-register.js"></script>
+  <script>
+    (() => {
+      const form = document.querySelector("#dogs-form");
+      const dogList = document.querySelector("#dog-list");
+      const addButton = document.querySelector("#add-dog");
+      const saveButton = document.querySelector("#save-dogs");
+      const status = document.querySelector("#settings-status");
+      const contextsForm = document.querySelector("#interaction-contexts-form");
+      const contextsInput = document.querySelector("#interaction-contexts");
+      const saveContextsButton = document.querySelector("#save-interaction-contexts");
+      const contextsStatus = document.querySelector("#interaction-contexts-status");
+      const trainingActivitiesForm = document.querySelector("#training-activities-form");
+      const trainingActivitiesInput = document.querySelector("#training-activities");
+      const saveTrainingActivitiesButton = document.querySelector("#save-training-activities");
+      const trainingActivitiesStatus = document.querySelector("#training-activities-status");
+      let dogs = [];
+
+      function createDogId() {
+        const values = crypto.getRandomValues(new Uint32Array(2));
+        return `dog-${Date.now().toString(36)}-${values[0].toString(36)}-${values[1].toString(36)}`;
+      }
+
+      function activeDogs() {
+        return dogs.filter((dog) => dog.active);
+      }
+
+      function render() {
+        dogList.replaceChildren();
+        activeDogs().forEach((dog, index) => {
+          const row = document.createElement("div");
+          row.className = "dog-row";
+          const field = document.createElement("div");
+          field.className = "field";
+          const label = document.createElement("label");
+          label.htmlFor = `dog-name-${dog.id}`;
+          label.textContent = dog.id === "A" ? "Dog A's name"
+            : dog.id === "B" ? "Dog B's name"
+              : `Additional dog ${index - 1}`;
+          const input = document.createElement("input");
+          input.id = `dog-name-${dog.id}`;
+          input.type = "text";
+          input.maxLength = 40;
+          input.required = true;
+          input.value = dog.name;
+          input.addEventListener("input", () => {
+            dog.name = input.value;
+            status.textContent = "";
+            status.classList.remove("is-success");
+          });
+          field.append(label, input);
+          row.append(field);
+          if (dog.id !== "A") {
+            const remove = document.createElement("button");
+            remove.className = "remove-dog";
+            remove.type = "button";
+            remove.textContent = "Remove";
+            remove.setAttribute("aria-label", `Remove ${dog.name}`);
+            remove.addEventListener("click", () => {
+              dog.active = false;
+              status.textContent = "";
+              status.classList.remove("is-success");
+              render();
+            });
+            row.append(remove);
+          }
+          dogList.append(row);
+        });
+
+        addButton.disabled = activeDogs().length >= 4;
+        saveButton.disabled = false;
+      }
+
+      async function loadDogs() {
+        addButton.disabled = true;
+        saveButton.disabled = true;
+        saveContextsButton.disabled = true;
+        saveTrainingActivitiesButton.disabled = true;
+        try {
+          if (!await DogStorage.requireLogin()) return;
+          const state = await DogStorage.getState();
+          if (!Array.isArray(state.dogs) || !Array.isArray(state.interaction_contexts) ||
+              !Array.isArray(state.training_activities)) {
+            throw new Error("The saved settings have an unexpected format.");
+          }
+          dogs = state.dogs.map((dog) => ({ ...dog }));
+          contextsInput.value = state.interaction_contexts.join("\n");
+          trainingActivitiesInput.value = state.training_activities.join("\n");
+          contextsInput.disabled = false;
+          trainingActivitiesInput.disabled = false;
+          saveContextsButton.disabled = false;
+          saveTrainingActivitiesButton.disabled = false;
+          render();
+        } catch (error) {
+          status.textContent = `Couldn't load dog settings: ${error.message}`;
+          contextsStatus.textContent = `Couldn't load interaction choices: ${error.message}`;
+          trainingActivitiesStatus.textContent =
+            `Couldn't load training activities: ${error.message}`;
+        }
+      }
+
+      addButton.addEventListener("click", () => {
+        if (activeDogs().length >= 4) return;
+        dogs.push({ id: createDogId(), name: `Dog ${activeDogs().length + 1}`, active: true });
+        status.textContent = "";
+        status.classList.remove("is-success");
+        render();
+      });
+
+      form.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        saveButton.disabled = true;
+        addButton.disabled = true;
+        status.textContent = "";
+        status.classList.remove("is-success");
+        try {
+          const result = await DogStorage.saveDogs(dogs);
+          dogs = result.dogs;
+          status.textContent = "Dog settings saved.";
+          status.classList.add("is-success");
+          render();
+        } catch (error) {
+          status.textContent = `Couldn't save dog settings: ${error.message}`;
+          addButton.disabled = activeDogs().length >= 4;
+          saveButton.disabled = false;
+        }
+      });
+
+      contextsForm.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        saveContextsButton.disabled = true;
+        contextsStatus.textContent = "";
+        contextsStatus.classList.remove("is-success");
+        try {
+          const contexts = contextsInput.value.split(/\r?\n/)
+            .map((context) => context.trim())
+            .filter(Boolean);
+          const result = await DogStorage.saveInteractionContexts(contexts);
+          contextsInput.value = result.interaction_contexts.join("\n");
+          contextsStatus.textContent = "Interaction choices saved.";
+          contextsStatus.classList.add("is-success");
+        } catch (error) {
+          contextsStatus.textContent = `Couldn't save interaction choices: ${error.message}`;
+        } finally {
+          saveContextsButton.disabled = false;
+        }
+      });
+
+      trainingActivitiesForm.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        saveTrainingActivitiesButton.disabled = true;
+        trainingActivitiesStatus.textContent = "";
+        trainingActivitiesStatus.classList.remove("is-success");
+        try {
+          const activities = trainingActivitiesInput.value.split(/\r?\n/)
+            .map((activity) => activity.trim())
+            .filter(Boolean);
+          const result = await DogStorage.saveTrainingActivities(activities);
+          trainingActivitiesInput.value = result.training_activities.join("\n");
+          trainingActivitiesStatus.textContent = "Training activities saved.";
+          trainingActivitiesStatus.classList.add("is-success");
+        } catch (error) {
+          trainingActivitiesStatus.textContent =
+            `Couldn't save training activities: ${error.message}`;
+        } finally {
+          saveTrainingActivitiesButton.disabled = false;
+        }
+      });
+
+      loadDogs();
+    })();
+  </script>
+</body>
+</html>

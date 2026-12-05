@@ -4,7 +4,137 @@
   const serverMode = window.location.port === "8765";
   const accountSessionKey = "dog-relationship-tracker-account";
   const passwordHashIterations = 310000;
+  const defaultInteractionContexts = [
+    "other dog", "person", "child", "stranger", "cat", "other"
+  ];
+  const defaultTrainingActivities = [
+    "Sit",
+    "Stay",
+    "Recall / come when called",
+    "Loose-leash walking",
+    "Leave it",
+    "Drop it",
+    "Wait",
+    "Place / mat",
+    "Door manners",
+    "Calm around the other dog",
+    "Crate practice",
+    "Handling / grooming"
+  ];
   let databasePromise;
+
+  function normalizeInteractionContexts(contexts) {
+    if (!Array.isArray(contexts) || contexts.length < 1 || contexts.length > 30) {
+      throw new Error("Provide between 1 and 30 interaction choices.");
+    }
+    const seen = new Set();
+    return contexts.map((context) => {
+      if (typeof context !== "string" || !context.trim() || context.trim().length > 40) {
+        throw new Error("Each interaction choice must contain 1 to 40 characters.");
+      }
+      const normalized = context.trim();
+      const key = normalized.toLocaleLowerCase();
+      if (seen.has(key)) throw new Error("Interaction choices must be unique.");
+      seen.add(key);
+      return normalized;
+    });
+  }
+
+  function interactionContextsFromSettings(settings, accountId) {
+    const setting = settings.find((item) =>
+      item.accountId === accountId && item.nameKey === "interaction_contexts"
+    );
+    if (!setting) return [...defaultInteractionContexts];
+    let contexts;
+    try {
+      contexts = JSON.parse(setting.value);
+    } catch (error) {
+      throw new Error(`Saved interaction choices are invalid: ${error.message}`);
+    }
+    return normalizeInteractionContexts(contexts);
+  }
+
+  function normalizeTrainingActivities(activities) {
+    if (!Array.isArray(activities) || activities.length > 30) {
+      throw new Error("Provide no more than 30 training activities.");
+    }
+    const seen = new Set();
+    return activities.map((activity) => {
+      if (typeof activity !== "string" || !activity.trim() ||
+          activity.trim().length > 80) {
+        throw new Error("Each training activity must contain 1 to 80 characters.");
+      }
+      const normalized = activity.trim();
+      const key = normalized.toLocaleLowerCase();
+      if (key === "other") throw new Error("“Other” is reserved for custom activities.");
+      if (seen.has(key)) throw new Error("Training activities must be unique.");
+      seen.add(key);
+      return normalized;
+    });
+  }
+
+  function trainingActivitiesFromSettings(settings, accountId) {
+    const setting = settings.find((item) =>
+      item.accountId === accountId && item.nameKey === "training_activities"
+    );
+    if (!setting) return [...defaultTrainingActivities];
+    let activities;
+    try {
+      activities = JSON.parse(setting.value);
+    } catch (error) {
+      throw new Error(`Saved training activities are invalid: ${error.message}`);
+    }
+    return normalizeTrainingActivities(activities);
+  }
+
+  function validateDogRecords(dogs) {
+    if (!Array.isArray(dogs)) {
+      throw new Error("Dog settings must be a list.");
+    }
+    const seenIds = new Set();
+    const normalized = dogs.map((dog) => {
+      if (!dog || typeof dog !== "object" || typeof dog.id !== "string" ||
+          !/^[A-Za-z0-9_-]{1,80}$/.test(dog.id) || seenIds.has(dog.id) ||
+          typeof dog.name !== "string" || !dog.name.trim() ||
+          dog.name.trim().length > 40 || typeof dog.active !== "boolean") {
+        throw new Error("Each dog needs a unique ID, a name of 1 to 40 characters, and an active status.");
+      }
+      seenIds.add(dog.id);
+      return { id: dog.id, name: dog.name.trim(), active: dog.active };
+    });
+    const activeIds = new Set(normalized.filter((dog) => dog.active).map((dog) => dog.id));
+    if (activeIds.size < 1 || activeIds.size > 4 ||
+        !activeIds.has("A") || !seenIds.has("B")) {
+      throw new Error("Keep Dog A active and retain Dog B in saved history, with no more than four active dogs.");
+    }
+    return normalized;
+  }
+
+  function legacyDogRecords(names) {
+    return [
+      { id: "A", name: names.dog_a_name || "Dog A", active: true },
+      { id: "B", name: names.dog_b_name || "Dog B", active: true }
+    ];
+  }
+
+  function dogRecordsFromSettings(settings, accountId) {
+    const accountSettings = settings.filter((setting) => setting.accountId === accountId);
+    const values = Object.fromEntries(accountSettings.map((setting) => [
+      setting.nameKey, setting.value
+    ]));
+    if (typeof values.dogs !== "string") return legacyDogRecords(values);
+    let dogs;
+    try {
+      dogs = JSON.parse(values.dogs);
+    } catch (error) {
+      throw new Error(`Saved dog settings are invalid: ${error.message}`);
+    }
+    return validateDogRecords(dogs);
+  }
+
+  function dogNames(dogs) {
+    return Object.fromEntries(dogs.map((dog) => [dog.id, dog.name]));
+  }
 
   function openDatabase() {
     if (!databasePromise) {
@@ -230,6 +360,13 @@
               .filter((setting) => !setting.accountId)
               .map((setting) => [setting.key, setting.value])
           );
+          const dogs = legacyDogRecords(legacySettings);
+          settingsStore.put({
+            key: `${account.id}:dogs`,
+            accountId: account.id,
+            nameKey: "dogs",
+            value: JSON.stringify(dogs)
+          });
           settingsStore.put({
             key: `${account.id}:dog_a_name`,
             accountId: account.id,
@@ -243,6 +380,13 @@
             value: legacySettings.dog_b_name || "Dog B"
           });
         } else {
+          const dogs = legacyDogRecords({});
+          settingsStore.put({
+            key: `${account.id}:dogs`,
+            accountId: account.id,
+            nameKey: "dogs",
+            value: JSON.stringify(dogs)
+          });
           settingsStore.put({
             key: `${account.id}:dog_a_name`,
             accountId: account.id,
@@ -369,23 +513,22 @@
     );
   }
 
-  function settingsNames(settings, accountId) {
-    const values = Object.fromEntries(settings
-      .filter((setting) => setting.accountId === accountId)
-      .map((setting) => [setting.nameKey, setting.value]));
-    return {
-      A: values.dog_a_name || "Dog A",
-      B: values.dog_b_name || "Dog B"
-    };
-  }
-
   async function getState() {
     if (serverMode) return requestJSON("/api/state");
     const account = await requireLocalAccount();
     const stores = await readStores(["events", "settings"]);
+    const dogs = dogRecordsFromSettings(stores.settings, account.id);
     return {
-      events: stores.events.filter((event) => event.accountId === account.id),
-      names: settingsNames(stores.settings, account.id)
+      events: stores.events.filter((event) => event.accountId === account.id)
+        .map((event) => ({
+          ...event,
+          other_dog: event.other_dog ||
+            (event.interaction_context ? "" : event.dog === "A" ? "B" : "A")
+        })),
+      names: dogNames(dogs),
+      dogs,
+      interaction_contexts: interactionContextsFromSettings(stores.settings, account.id),
+      training_activities: trainingActivitiesFromSettings(stores.settings, account.id)
     };
   }
 
@@ -393,41 +536,93 @@
     if (serverMode) return requestJSON("/api/training");
     const account = await requireLocalAccount();
     const stores = await readStores(["training", "settings"]);
+    const dogs = dogRecordsFromSettings(stores.settings, account.id);
     return {
       sessions: stores.training.filter((session) => session.accountId === account.id),
-      names: settingsNames(stores.settings, account.id)
+      names: dogNames(dogs),
+      dogs,
+      training_activities: trainingActivitiesFromSettings(stores.settings, account.id)
     };
   }
 
-  async function saveNames(names) {
+  async function saveDogs(dogs) {
+    const nextDogs = validateDogRecords(dogs);
     if (serverMode) {
       return requestJSON("/api/names", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(names)
+        body: JSON.stringify({ dogs: nextDogs })
       });
     }
-    const nextNames = { A: names.A.trim(), B: names.B.trim() };
-    if (!nextNames.A || !nextNames.B ||
-        nextNames.A.length > 40 || nextNames.B.length > 40) {
-      throw new Error("Enter a name of 1 to 40 characters for each dog.");
+    const account = await requireLocalAccount();
+    await writeStores(["settings"], (transaction) => {
+      const store = transaction.objectStore("settings");
+      store.put({
+        key: `${account.id}:dogs`,
+        accountId: account.id,
+        nameKey: "dogs",
+        value: JSON.stringify(nextDogs)
+      });
+      nextDogs.filter((dog) => dog.id === "A" || dog.id === "B")
+        .forEach((dog) => store.put({
+          key: `${account.id}:dog_${dog.id.toLowerCase()}_name`,
+          accountId: account.id,
+          nameKey: `dog_${dog.id.toLowerCase()}_name`,
+          value: dog.name
+        }));
+    });
+    return { names: dogNames(nextDogs), dogs: nextDogs };
+  }
+
+  async function saveInteractionContexts(contexts) {
+    const nextContexts = normalizeInteractionContexts(contexts);
+    if (serverMode) {
+      return requestJSON("/api/interaction-contexts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ interaction_contexts: nextContexts })
+      });
     }
     const account = await requireLocalAccount();
     await writeStores(["settings"], (transaction) => {
       transaction.objectStore("settings").put({
-        key: `${account.id}:dog_a_name`,
+        key: `${account.id}:interaction_contexts`,
         accountId: account.id,
-        nameKey: "dog_a_name",
-        value: nextNames.A
-      });
-      transaction.objectStore("settings").put({
-        key: `${account.id}:dog_b_name`,
-        accountId: account.id,
-        nameKey: "dog_b_name",
-        value: nextNames.B
+        nameKey: "interaction_contexts",
+        value: JSON.stringify(nextContexts)
       });
     });
-    return { names: nextNames };
+    return { interaction_contexts: nextContexts };
+  }
+
+  async function saveTrainingActivities(activities) {
+    const nextActivities = normalizeTrainingActivities(activities);
+    if (serverMode) {
+      return requestJSON("/api/training-activities", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ training_activities: nextActivities })
+      });
+    }
+    const account = await requireLocalAccount();
+    await writeStores(["settings"], (transaction) => {
+      transaction.objectStore("settings").put({
+        key: `${account.id}:training_activities`,
+        accountId: account.id,
+        nameKey: "training_activities",
+        value: JSON.stringify(nextActivities)
+      });
+    });
+    return { training_activities: nextActivities };
+  }
+
+  async function saveNames(names) {
+    const current = await getState();
+    const dogs = current.dogs.map((dog) => ({
+      ...dog,
+      name: names[dog.id] || dog.name
+    }));
+    return saveDogs(dogs);
   }
 
   function createId(prefix) {
@@ -437,16 +632,21 @@
   }
 
   async function createEvent(event) {
+    const comments = event.comments === undefined ? "" : event.comments;
+    if (typeof comments !== "string" || comments.length > 1000) {
+      throw new Error("Comments must be 1000 characters or fewer.");
+    }
+    const savedEvent = { ...event, comments };
     if (serverMode) {
       return requestJSON("/api/events", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(event)
+        body: JSON.stringify(savedEvent)
       });
     }
     const account = await requireLocalAccount();
     const saved = {
-      ...event,
+      ...savedEvent,
       accountId: account.id,
       id: createId("event"),
       timestamp: new Date().toISOString()
@@ -553,12 +753,17 @@
     ];
     if (events.length === 0) lines.push("No interactions were logged for this date.");
     events.forEach((event, index) => {
-      const other = event.dog === "A" ? "B" : "A";
+      const description = event.interaction_context
+        ? `${state.names[event.dog]} had a ${event.behavior} interaction with ${event.interaction_context}`
+        : `${state.names[event.dog]} was ${event.behavior} toward ${state.names[event.other_dog]}`;
       lines.push(
         `${index + 1}. ${formatTimestamp(event.timestamp)}`,
-        `   ${state.names[event.dog]} was ${event.behavior} toward ${state.names[other]}`,
-        ""
+        `   ${description}`
       );
+      if (event.comments) {
+        lines.push(`   Comments: ${event.comments.replace(/\r?\n/g, "\n      ")}`);
+      }
+      lines.push("");
     });
     return new Blob([`${lines.join("\n").trimEnd()}\n`], { type: "text/plain;charset=utf-8" });
   }
@@ -584,7 +789,7 @@
 
   function trainingDogNames(dog, names) {
     if (dog === "both") return `${names.A} and ${names.B}`;
-    return names[dog];
+    return dog.split("|").map((id) => names[id] || id).join(" and ");
   }
 
   function makeTrainingReport(sessions, names, date) {
@@ -654,9 +859,12 @@
       getTrainingState()
     ]);
     return new Blob([JSON.stringify({
-      version: 1,
+      version: 5,
       exported_at: new Date().toISOString(),
       names: relationshipState.names,
+      dogs: relationshipState.dogs,
+      interaction_contexts: relationshipState.interaction_contexts,
+      training_activities: trainingState.training_activities,
       events: relationshipState.events.map(({ accountId, ...event }) => event),
       training_sessions: trainingState.sessions.map(({ accountId, ...session }) => session)
     }, null, 2)], { type: "application/json;charset=utf-8" });
@@ -664,24 +872,77 @@
 
   async function importBackup(backup) {
     if (serverMode) throw new Error("Import the backup into the installed app on that device.");
-    if (!backup || backup.version !== 1 || !backup.names ||
+    if (!backup || ![1, 2, 3, 4, 5].includes(backup.version) || !backup.names ||
         typeof backup.names.A !== "string" || typeof backup.names.B !== "string" ||
         !backup.names.A.trim() || !backup.names.B.trim() ||
         backup.names.A.length > 40 || backup.names.B.length > 40 ||
         !Array.isArray(backup.events) || !Array.isArray(backup.training_sessions)) {
       throw new Error("This file is not a supported Dog Relationship Tracker backup.");
     }
-    const validEvents = backup.events.filter((event) =>
+    let importedDogs;
+    try {
+      importedDogs = validateDogRecords(backup.dogs || [
+        { id: "A", name: backup.names.A, active: true },
+        { id: "B", name: backup.names.B, active: true }
+      ]);
+    } catch (error) {
+      throw new Error(`The backup contains invalid dog settings: ${error.message}`);
+    }
+    const currentState = await getState();
+    const importedById = new Map(importedDogs.map((dog) => [dog.id, dog]));
+    const mergedDogs = currentState.dogs.map((dog) =>
+      importedById.get(dog.id) || { ...dog, active: false }
+    );
+    const existingIds = new Set(mergedDogs.map((dog) => dog.id));
+    importedDogs.forEach((dog) => {
+      if (!existingIds.has(dog.id)) mergedDogs.push(dog);
+    });
+    const nextDogs = validateDogRecords(mergedDogs);
+    let nextInteractionContexts;
+    try {
+      nextInteractionContexts = backup.interaction_contexts === undefined
+        ? currentState.interaction_contexts
+        : normalizeInteractionContexts(backup.interaction_contexts);
+    } catch (error) {
+      throw new Error(`The backup contains invalid interaction choices: ${error.message}`);
+    }
+    let nextTrainingActivities;
+    try {
+      nextTrainingActivities = backup.training_activities === undefined
+        ? currentState.training_activities
+        : normalizeTrainingActivities(backup.training_activities);
+    } catch (error) {
+      throw new Error(`The backup contains invalid training activities: ${error.message}`);
+    }
+    const validEvents = backup.events.map((event) => {
+      if (!event || typeof event !== "object") return event;
+      const hasContext = typeof event.interaction_context === "string" &&
+        event.interaction_context.trim();
+      return {
+        ...event,
+        interaction_context: hasContext ? event.interaction_context : "",
+        comments: event.comments === undefined ? "" : event.comments,
+        other_dog: event.other_dog ||
+          (hasContext ? "" : event.dog === "A" ? "B" : event.dog === "B" ? "A" : "")
+      };
+    }).filter((event) =>
       event && (typeof event.id === "string" ||
         (typeof event.id === "number" && Number.isFinite(event.id))) &&
-      (event.dog === "A" || event.dog === "B") &&
+      typeof event.dog === "string" && nextDogs.some((dog) => dog.id === event.dog) &&
+      (event.interaction_context
+        ? nextInteractionContexts.includes(event.interaction_context)
+        : typeof event.other_dog === "string" &&
+          nextDogs.some((dog) => dog.id === event.other_dog) &&
+          event.dog !== event.other_dog) &&
+      typeof event.comments === "string" && event.comments.length <= 1000 &&
       (event.behavior === "friendly" || event.behavior === "aggressive") &&
       Number.isFinite(Date.parse(event.timestamp))
     );
     const validSessions = backup.training_sessions.filter((session) =>
       session && (typeof session.id === "string" ||
         (typeof session.id === "number" && Number.isFinite(session.id))) &&
-      (session.dog === "A" || session.dog === "B" || session.dog === "both") &&
+      typeof session.dog === "string" &&
+      (session.dog === "both" || nextDogs.some((dog) => dog.id === session.dog)) &&
       typeof session.activity === "string" &&
       session.activity.trim().length >= 1 && session.activity.trim().length <= 80 &&
       Object.prototype.hasOwnProperty.call(successLabels, session.success) &&
@@ -704,6 +965,9 @@
           id: `${account.id}:imported-event-${event.id}`,
           accountId: account.id,
           dog: event.dog,
+          other_dog: event.other_dog || "",
+          interaction_context: event.interaction_context || "",
+          comments: event.comments,
           behavior: event.behavior,
           timestamp: event.timestamp
         });
@@ -721,17 +985,30 @@
         });
       });
       transaction.objectStore("settings").put({
-        key: `${account.id}:dog_a_name`,
+        key: `${account.id}:dogs`,
         accountId: account.id,
-        nameKey: "dog_a_name",
-        value: backup.names.A.trim() || "Dog A"
+        nameKey: "dogs",
+        value: JSON.stringify(nextDogs)
       });
       transaction.objectStore("settings").put({
-        key: `${account.id}:dog_b_name`,
+        key: `${account.id}:interaction_contexts`,
         accountId: account.id,
-        nameKey: "dog_b_name",
-        value: backup.names.B.trim() || "Dog B"
+        nameKey: "interaction_contexts",
+        value: JSON.stringify(nextInteractionContexts)
       });
+      transaction.objectStore("settings").put({
+        key: `${account.id}:training_activities`,
+        accountId: account.id,
+        nameKey: "training_activities",
+        value: JSON.stringify(nextTrainingActivities)
+      });
+      nextDogs.filter((dog) => dog.id === "A" || dog.id === "B")
+        .forEach((dog) => transaction.objectStore("settings").put({
+          key: `${account.id}:dog_${dog.id.toLowerCase()}_name`,
+          accountId: account.id,
+          nameKey: `dog_${dog.id.toLowerCase()}_name`,
+          value: dog.name
+        }));
     });
     return { events: validEvents.length, sessions: validSessions.length };
   }
@@ -747,6 +1024,9 @@
     enableAccount,
     getState,
     getTrainingState,
+    saveDogs,
+    saveInteractionContexts,
+    saveTrainingActivities,
     saveNames,
     createEvent,
     deleteEvent,

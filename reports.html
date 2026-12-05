@@ -52,6 +52,7 @@
     .subtitle { margin-bottom: 0; color: var(--muted); font-size: 14px; }
     .page-nav {
       display: flex;
+      flex-wrap: wrap;
       gap: 8px;
       width: fit-content;
       margin-bottom: 20px;
@@ -175,8 +176,9 @@
     </header>
 
     <nav class="page-nav" aria-label="App pages">
-      <a href="index.html">Relationship</a>
+      <a href="index.html">Interactions</a>
       <a href="training.html">Training</a>
+      <a href="settings.html">Settings</a>
       <a href="reports.html" aria-current="page">Reports</a>
       <a href="admin.html" data-admin-link hidden>Accounts</a>
       <span class="account-name" data-account-name></span>
@@ -209,26 +211,8 @@
 
     <section class="panel" aria-labelledby="download-title">
       <h2 id="download-title">Download reports</h2>
-      <p class="section-copy">Daily reports are readable text files. You can also export the complete training history.</p>
+      <p class="section-copy">Export the complete training history or back up all saved data.</p>
       <div class="report-list">
-        <article class="report-card">
-          <div>
-            <h3>Relationship report</h3>
-            <p>Interactions, behavior totals, and event times for the selected date.</p>
-          </div>
-          <button class="button" id="download-relationship" type="button" disabled>
-            Download daily TXT
-          </button>
-        </article>
-        <article class="report-card">
-          <div>
-            <h3>Training report</h3>
-            <p>Sessions, activities, outcomes, durations, and notes for the selected date.</p>
-          </div>
-          <button class="button" id="download-training" type="button" disabled>
-            Download daily TXT
-          </button>
-        </article>
         <article class="report-card">
           <div>
             <h3>Full training log</h3>
@@ -297,8 +281,6 @@
       const importStatus = document.querySelector("#import-status");
       const importPanel = document.querySelector("#import-panel");
       const downloadButtons = [
-        document.querySelector("#download-relationship"),
-        document.querySelector("#download-training"),
         document.querySelector("#download-full-training"),
         document.querySelector("#download-backup")
       ];
@@ -312,21 +294,6 @@
           String(date.getMonth() + 1).padStart(2, "0"),
           String(date.getDate()).padStart(2, "0")
         ].join("-");
-      }
-
-      function getSelectedRange() {
-        const selectedDate = reportDate.value;
-        if (!selectedDate) throw new Error("Choose a date for the report.");
-        const [year, month, day] = selectedDate.split("-").map(Number);
-        const start = new Date(year, month - 1, day);
-        if (localDateKey(start) !== selectedDate) throw new Error("Choose a valid date.");
-        const end = new Date(start);
-        end.setDate(end.getDate() + 1);
-        return {
-          date: selectedDate,
-          start: start.toISOString(),
-          end: end.toISOString()
-        };
       }
 
       function selectedData() {
@@ -414,10 +381,16 @@
           .slice()
           .sort((a, b) => Date.parse(a.timestamp) - Date.parse(b.timestamp))
           .map((item, index) => {
-            const other = item.dog === "A" ? "B" : "A";
             if (item.behavior === "friendly") relationshipFriendly += 1;
             else relationshipAggressive += 1;
-            return `${index + 1}. ${formatDateTime(item.timestamp)} — ${names[item.dog]} was ${item.behavior} toward ${names[other]}`;
+            const description = item.interaction_context
+              ? `${names[item.dog]} had a ${item.behavior} interaction with ${item.interaction_context}`
+              : `${names[item.dog]} was ${item.behavior} toward ${names[item.other_dog]}`;
+            const lines = [`${index + 1}. ${formatDateTime(item.timestamp)} — ${description}`];
+            if (item.comments) {
+              lines.push(`   Comments: ${item.comments.replace(/\r?\n/g, "\n   ")}`);
+            }
+            return lines.join("\n");
           });
 
         const successLabels = {
@@ -432,7 +405,7 @@
           .map((session, index) => {
             const participants = session.dog === "both"
               ? `${names.A} and ${names.B}`
-              : names[session.dog];
+              : names[session.dog] || session.dog;
             const details = [
               `${index + 1}. ${formatDateTime(session.timestamp)} — ${participants}: ${session.activity}`,
               `   Outcome: ${successLabels[session.success]} | Duration: ${session.duration_minutes} minutes`
@@ -470,32 +443,6 @@
 
       reportDate.value = localDateKey(new Date());
       reportDate.addEventListener("change", renderSummary);
-      document.querySelector("#download-relationship").addEventListener("click", () => {
-        try {
-          const range = getSelectedRange();
-          downloadReport(
-            () => DogStorage.getRelationshipReport(range.date),
-            `dog-relationship-${range.date}.txt`,
-            "relationship report"
-          );
-        } catch (error) {
-          downloadStatus.classList.add("error");
-          downloadStatus.textContent = error.message;
-        }
-      });
-      document.querySelector("#download-training").addEventListener("click", () => {
-        try {
-          const range = getSelectedRange();
-          downloadReport(
-            () => DogStorage.getDailyTrainingReport(range.date),
-            `dog-training-${range.date}.txt`,
-            "training report"
-          );
-        } catch (error) {
-          downloadStatus.classList.add("error");
-          downloadStatus.textContent = error.message;
-        }
-      });
       document.querySelector("#download-full-training").addEventListener("click", () => {
         downloadReport(
           () => DogStorage.getFullTrainingLog(),

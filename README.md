@@ -1,6 +1,6 @@
 # Dog Relationship Tracker
 
-A local app for recording interactions between two dogs, saving them in SQLite, and exporting daily text reports.
+A local app for recording interactions involving up to four dogs and keeping training records and reports.
 
 ## Run it
 
@@ -35,15 +35,16 @@ The PIN changes each time the server starts. The computer's loopback address rem
 
 ## Use it
 
-- Tap one of the four buttons to record which dog acted and whether the moment was friendly or aggressive.
-- Enter and save a name for Dog A and Dog B; names are used throughout the tracker.
+- Choose which dog was involved and select an interaction choice, then record whether the moment was friendly or aggressive.
+- Aggressive interactions open a comment box; saved comments appear with the interaction.
+- Use **Settings** to rename Dog A and Dog B, remove Dog B or any additional dog, add dogs up to four active total, manage interaction choices, and edit the training activity list. Removed dogs stay in past history.
 - Each entry is timestamped automatically and shown in the interaction history.
 - Interactions and dog names are saved as they are entered in `dogrelationships.sqlite3`.
 - Today's overview counts interactions by behavior for the current local date.
 - Separate marker rows at the top show each dog's interactions logged today: a star for friendly and a red X for aggressive. Removing an entry also removes its marker.
 - Remove an entry if it was logged by mistake.
 
-Open the **Training** page from the navigation to record an individual or joint session. Choose a common activity from the dropdown or select **Other** to enter a custom one. Log the outcome, duration, and optional notes; sessions are timestamped, saved in the same SQLite database, and can be removed from the history.
+Use the **Training** page to record training sessions separately from interactions. Choose an activity configured in Settings or select **Other** to enter a custom one. Log who practiced, the outcome, duration, and optional notes; sessions are timestamped, saved in the same storage as interaction records, and can be removed from the training history.
 
 The Training page shows a daily five-star goal: each saved session for the current local date earns one star, up to 100%. Removing a session updates the day's progress, and the daily training TXT report includes the star count and percentage.
 
@@ -56,7 +57,7 @@ The app includes a Progressive Web App (PWA) shell and stores local accounts and
 ### Publish with GitHub Pages
 
 1. Create a GitHub repository. Before uploading, make sure `dogrelationships.sqlite3` and any exported data backups are excluded; they contain your private records. The `.gitignore` in this folder excludes SQLite database files when using Git, but also check carefully if uploading files through GitHub's website.
-2. Upload the static app files to the repository root: `index.html`, `training.html`, `reports.html`, `login.html`, `storage.js`, `pwa-register.js`, `service-worker.js`, `manifest.webmanifest`, `icon.svg`, and `apple-touch-icon.png`. Do not upload `dogrelationships.sqlite3`.
+2. Upload the static app files to the repository root: `index.html`, `training.html`, `training.js`, `settings.html`, `reports.html`, `login.html`, `create-account.html`, `storage.js`, `pwa-register.js`, `service-worker.js`, `manifest.webmanifest`, `icon.svg`, and `apple-touch-icon.png`. Do not upload `dogrelationships.sqlite3`.
 3. In the repository, open **Settings > Pages**, choose **Deploy from a branch**, select the `main` branch and `/(root)` folder, then save.
 4. Once GitHub Pages shows the site URL, open it in Safari on the iPhone, tap **Share**, then **Add to Home Screen**.
 5. Open the installed app once while online. After the pages have loaded, the app shell can open offline. On each device, use its Reports page to download or restore a JSON backup.

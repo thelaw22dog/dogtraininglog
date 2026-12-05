@@ -9,7 +9,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
-  <title>Dog Training Log</title>
+  <title>Dog Training Tracker</title>
   <style>
     :root {
       color-scheme: light;
@@ -25,15 +25,19 @@
     }
 
     * { box-sizing: border-box; }
-    [hidden] { display: none !important; }
+
     body {
       min-width: 320px;
       min-height: 100vh;
       margin: 0;
       padding: 40px 18px;
-      background: radial-gradient(ellipse at 12% 0%, #e8eee5 0, transparent 35%), #f6f5f0;
+      background:
+        radial-gradient(ellipse at 12% 0%, #e8eee5 0, transparent 35%),
+        #f6f5f0;
     }
+
     button, input, select, textarea { font: inherit; }
+    [hidden] { display: none !important; }
     .app { width: min(100%, 860px); margin: 0 auto; }
     .topline { display: flex; align-items: center; gap: 14px; margin-bottom: 18px; }
     .mark {
@@ -47,15 +51,18 @@
       color: var(--green);
       font-size: 24px;
     }
+
     h1, h2, p { margin-top: 0; }
     h1 { margin-bottom: 4px; font-size: clamp(22px, 4vw, 29px); letter-spacing: -.03em; }
+    h2 { margin-bottom: 0; font-size: 18px; letter-spacing: -.015em; }
     .subtitle { margin-bottom: 0; color: var(--muted); font-size: 14px; }
     .page-nav {
       display: flex;
+      flex-wrap: wrap;
       gap: 8px;
-      width: fit-content;
       margin-bottom: 20px;
       padding: 5px;
+      width: fit-content;
       border: 1px solid var(--line);
       border-radius: 12px;
       background: #fff;
@@ -68,13 +75,13 @@
       font-weight: 650;
       text-decoration: none;
     }
-    .page-nav .account-name { padding: 9px 5px; color: var(--muted); font-size: 12px; }
     .page-nav a[aria-current="page"] { background: var(--green-light); color: var(--green); }
     .page-nav a:focus-visible, button:focus-visible, input:focus-visible,
     select:focus-visible, textarea:focus-visible {
       outline: 3px solid #6c9d7c;
       outline-offset: 2px;
     }
+    .page-nav .account-name { padding: 9px 5px; color: var(--muted); font-size: 12px; }
     .panel {
       margin-bottom: 18px;
       padding: clamp(20px, 4vw, 30px);
@@ -83,9 +90,15 @@
       background: #fff;
       box-shadow: 0 12px 35px #26352b0a;
     }
-    .section-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 7px; }
-    h2 { margin-bottom: 0; font-size: 18px; letter-spacing: -.015em; }
+    .section-heading {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 7px;
+    }
     .section-copy { margin-bottom: 20px; color: var(--muted); font-size: 14px; line-height: 1.5; }
+    .notice { min-height: 20px; margin: 0 0 12px; color: var(--red); font-size: 13px; }
     .daily-goal { padding-block: 18px; }
     .daily-goal .section-heading { align-items: center; margin-bottom: 10px; }
     .goal-label { color: var(--green); font-size: 14px; white-space: nowrap; }
@@ -93,7 +106,6 @@
     .daily-stars { display: flex; gap: 7px; color: #c9cec8; font-size: clamp(32px, 8vw, 42px); line-height: 1; }
     .daily-star.is-lit { color: #e2a72e; }
     .goal-copy { margin: 8px 0 0; color: var(--muted); font-size: 13px; }
-    .notice { min-height: 20px; margin: 0 0 12px; color: var(--red); font-size: 13px; }
     .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 15px; }
     .field { display: grid; align-content: start; gap: 7px; }
     .field label { color: var(--muted); font-size: 12px; font-weight: 650; }
@@ -123,17 +135,20 @@
       cursor: pointer;
     }
     .primary:hover:not(:disabled) { background: #e2eee2; }
-    .primary:disabled, .field input:disabled, .field select:disabled, .field textarea:disabled {
-      cursor: not-allowed;
-      opacity: .6;
-    }
+    .primary:disabled, .field input:disabled, .field select:disabled,
+    .field textarea:disabled { cursor: not-allowed; opacity: .6; }
     .summary {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 12px;
-      margin: 20px 0;
+      margin: 20px 0 24px;
     }
-    .stat { padding: 14px 16px; border: 1px solid var(--line); border-radius: 13px; background: #fafaf7; }
+    .stat {
+      padding: 14px 16px;
+      border: 1px solid var(--line);
+      border-radius: 13px;
+      background: #fafaf7;
+    }
     .stat-label { display: block; margin-bottom: 5px; color: var(--muted); font-size: 12px; }
     .stat-value { font-size: 23px; font-weight: 700; letter-spacing: -.03em; }
     .session-list { display: grid; gap: 10px; }
@@ -148,7 +163,12 @@
     }
     .session-content { min-width: 0; flex: 1; }
     .session-title { margin: 0 0 5px; font-size: 14px; font-weight: 650; overflow-wrap: anywhere; }
-    .session-detail, .session-notes { margin: 0 0 5px; color: var(--muted); font-size: 12px; line-height: 1.5; }
+    .session-detail, .session-notes {
+      margin: 0 0 5px;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.5;
+    }
     .session-notes { color: #48584e; white-space: pre-wrap; overflow-wrap: anywhere; }
     .delete {
       flex: 0 0 auto;
@@ -161,6 +181,7 @@
       font-size: 12px;
     }
     .delete:hover { border-color: #d6aaa2; color: var(--red); }
+    .delete:disabled { cursor: not-allowed; opacity: .6; }
     .empty {
       padding: 25px 16px;
       border: 1px dashed #d6dcd3;
@@ -170,15 +191,19 @@
       font-size: 14px;
       line-height: 1.55;
     }
-    .privacy { margin: 20px 0 0; color: var(--muted); text-align: center; font-size: 12px; line-height: 1.5; }
+    .privacy {
+      margin: 20px 0 0;
+      color: var(--muted);
+      text-align: center;
+      font-size: 12px;
+      line-height: 1.5;
+    }
     @media (max-width: 580px) {
       body { padding: 24px 12px; }
       .form-grid { grid-template-columns: 1fr; }
       .field-wide, .primary { grid-column: auto; }
       .primary { justify-self: stretch; }
       .summary { gap: 8px; }
-      .stat { padding: 12px 10px; }
-      .stat-value { font-size: 20px; }
     }
   </style>
 </head>
@@ -187,14 +212,15 @@
     <header class="topline">
       <div class="mark" aria-hidden="true">🐾</div>
       <div>
-        <h1>Dog Training Log</h1>
-        <p class="subtitle">Keep track of the practice, progress, and little wins.</p>
+        <h1>Training Tracker</h1>
+        <p class="subtitle">Log sessions and track daily progress.</p>
       </div>
     </header>
 
     <nav class="page-nav" aria-label="App pages">
-      <a href="index.html">Relationship</a>
+      <a href="index.html">Interactions</a>
       <a href="training.html" aria-current="page">Training</a>
+      <a href="settings.html">Settings</a>
       <a href="reports.html">Reports</a>
       <a href="admin.html" data-admin-link hidden>Accounts</a>
       <span class="account-name" data-account-name></span>
@@ -222,44 +248,31 @@
       </p>
     </section>
 
-    <section class="panel" aria-labelledby="log-title">
+    <section class="panel" aria-labelledby="training-log-title">
       <div class="section-heading">
-        <h2 id="log-title">Log a training session</h2>
+        <h2 id="training-log-title">Log a training session</h2>
       </div>
       <p class="section-copy">Record who practiced, what you worked on, and how it went. The date and time are added automatically.</p>
-      <p class="notice" id="notice" role="status" aria-live="polite"></p>
+      <p class="notice" id="training-notice" role="status" aria-live="polite"></p>
 
       <form class="form-grid" id="training-form">
         <div class="field">
           <label for="dog">Who trained?</label>
           <select id="dog" name="dog" required disabled>
-            <option value="A">Dog A</option>
-            <option value="B">Dog B</option>
-            <option value="both">Both dogs together</option>
+            <option value="" selected disabled>Loading dogs...</option>
           </select>
         </div>
         <div class="field">
           <label for="activity">Training activity</label>
           <select id="activity" name="activity" required disabled>
             <option value="" selected disabled>Choose an activity</option>
-            <option value="Sit">Sit</option>
-            <option value="Stay">Stay</option>
-            <option value="Recall">Recall / come when called</option>
-            <option value="Loose-leash walking">Loose-leash walking</option>
-            <option value="Leave it">Leave it</option>
-            <option value="Drop it">Drop it</option>
-            <option value="Wait">Wait</option>
-            <option value="Place / mat">Place / mat</option>
-            <option value="Door manners">Door manners</option>
-            <option value="Calm around the other dog">Calm around the other dog</option>
-            <option value="Crate">Crate practice</option>
-            <option value="Handling / grooming">Handling / grooming</option>
             <option value="Other">Other (enter your own)</option>
           </select>
         </div>
         <div class="field" id="custom-activity-field" hidden>
           <label for="custom-activity">Your activity</label>
-          <input id="custom-activity" name="custom_activity" type="text" maxlength="80" placeholder="Enter a training activity" disabled>
+          <input id="custom-activity" name="custom_activity" type="text" maxlength="80"
+                 placeholder="Enter a training activity" disabled>
         </div>
         <div class="field">
           <label for="success">How did it go?</label>
@@ -272,20 +285,23 @@
         </div>
         <div class="field">
           <label for="duration">Duration (minutes)</label>
-          <input id="duration" name="duration" type="number" min="1" max="600" step="1" value="10" required disabled>
+          <input id="duration" name="duration" type="number" min="1" max="600" step="1"
+                 value="10" required disabled>
         </div>
         <div class="field field-wide">
           <label for="notes">Notes (optional)</label>
-          <textarea id="notes" name="notes" maxlength="1000" placeholder="What went well? Any distractions, cues, or things to try next time?" disabled></textarea>
+          <textarea id="notes" name="notes" maxlength="1000"
+                    placeholder="What went well? Any distractions, cues, or things to try next time?"
+                    disabled></textarea>
           <p class="field-help">Up to 1000 characters.</p>
         </div>
         <button class="primary" id="save-session" type="submit" disabled>Save training session</button>
       </form>
     </section>
 
-    <section class="panel" aria-labelledby="history-title">
+    <section class="panel" aria-labelledby="training-history-title">
       <div class="section-heading">
-        <h2 id="history-title">Training history</h2>
+        <h2 id="training-history-title">Training history</h2>
       </div>
       <div class="summary" aria-live="polite">
         <div class="stat">
@@ -300,213 +316,11 @@
       <div class="session-list" id="session-list" aria-live="polite"></div>
     </section>
 
-    <p class="privacy">Training sessions are saved on this device. Use the Reports page for daily reports and exports.</p>
+    <p class="privacy">Training sessions are saved on this device. Use Reports for exports and back up your data regularly.</p>
   </main>
 
   <script src="storage.js"></script>
   <script src="pwa-register.js"></script>
-  <script>
-    (() => {
-      const form = document.querySelector("#training-form");
-      const dogSelect = document.querySelector("#dog");
-      const activityInput = document.querySelector("#activity");
-      const customActivityField = document.querySelector("#custom-activity-field");
-      const customActivityInput = document.querySelector("#custom-activity");
-      const successSelect = document.querySelector("#success");
-      const durationInput = document.querySelector("#duration");
-      const notesInput = document.querySelector("#notes");
-      const saveButton = document.querySelector("#save-session");
-      const notice = document.querySelector("#notice");
-      const sessionList = document.querySelector("#session-list");
-      const dailyProgress = document.querySelector("#daily-progress");
-      const dailyProgressLabel = document.querySelector("#daily-progress-label");
-      const dailyProgressCopy = document.querySelector("#daily-progress-copy");
-      const dailyStars = [...document.querySelectorAll(".daily-star")];
-      let sessions = [];
-      let names = { A: "Dog A", B: "Dog B" };
-
-      function todayKey(date) {
-        return [
-          date.getFullYear(),
-          String(date.getMonth() + 1).padStart(2, "0"),
-          String(date.getDate()).padStart(2, "0")
-        ].join("-");
-      }
-
-      function formatDateTime(timestamp) {
-        return new Intl.DateTimeFormat(undefined, {
-          dateStyle: "medium",
-          timeStyle: "short"
-        }).format(new Date(timestamp));
-      }
-
-      function setControlsEnabled(enabled) {
-        [dogSelect, activityInput, customActivityInput, successSelect, durationInput, notesInput, saveButton]
-          .forEach((control) => { control.disabled = !enabled; });
-        updateActivityField();
-      }
-
-      function updateActivityField() {
-        const isCustom = activityInput.value === "Other";
-        customActivityField.hidden = !isCustom;
-        customActivityInput.required = isCustom;
-        customActivityInput.disabled = !isCustom;
-        if (isCustom) customActivityInput.focus();
-      }
-
-      function updateDogOptions() {
-        dogSelect.querySelector('option[value="A"]').textContent = names.A;
-        dogSelect.querySelector('option[value="B"]').textContent = names.B;
-        dogSelect.querySelector('option[value="both"]').textContent = `${names.A} and ${names.B} together`;
-      }
-
-      function render() {
-        const today = todayKey(new Date());
-        const todaySessions = sessions.filter((session) =>
-          todayKey(new Date(session.timestamp)) === today
-        );
-        document.querySelector("#count-sessions").textContent = String(todaySessions.length);
-        document.querySelector("#count-minutes").textContent =
-          String(todaySessions.reduce((total, session) => total + session.duration_minutes, 0));
-        const starsEarned = Math.min(todaySessions.length, dailyStars.length);
-        const percentage = Math.round(starsEarned / dailyStars.length * 100);
-        dailyStars.forEach((star, index) => {
-          const isLit = index < starsEarned;
-          star.textContent = isLit ? "★" : "☆";
-          star.classList.toggle("is-lit", isLit);
-        });
-        dailyProgress.setAttribute("aria-valuenow", String(starsEarned));
-        dailyProgress.setAttribute(
-          "aria-valuetext",
-          `${starsEarned} of ${dailyStars.length} stars, ${percentage} percent`
-        );
-        dailyProgressLabel.textContent =
-          `${starsEarned} / ${dailyStars.length} stars · ${percentage}%`;
-        dailyProgressCopy.textContent =
-          `${todaySessions.length} session${todaySessions.length === 1 ? "" : "s"} logged today. Five stars is 100%.`;
-
-        sessionList.replaceChildren();
-        if (sessions.length === 0) {
-          const empty = document.createElement("div");
-          empty.className = "empty";
-          empty.textContent = "No training sessions yet. Add a session above to start tracking progress.";
-          sessionList.append(empty);
-          return;
-        }
-
-        const successLabels = {
-          great: "Great",
-          good: "Good",
-          practicing: "Practicing",
-          difficult: "Needs more practice"
-        };
-        [...sessions].sort((a, b) => Date.parse(b.timestamp) - Date.parse(a.timestamp))
-          .forEach((session) => {
-            const card = document.createElement("article");
-            card.className = "session";
-            const content = document.createElement("div");
-            content.className = "session-content";
-            const title = document.createElement("p");
-            title.className = "session-title";
-            const participants = session.dog === "both"
-              ? `${names.A} and ${names.B}`
-              : names[session.dog];
-            title.textContent = `${participants}: ${session.activity}`;
-            const detail = document.createElement("p");
-            detail.className = "session-detail";
-            detail.textContent =
-              `${successLabels[session.success]} · ${session.duration_minutes} min · ${formatDateTime(session.timestamp)}`;
-            content.append(title, detail);
-            if (session.notes) {
-              const notes = document.createElement("p");
-              notes.className = "session-notes";
-              notes.textContent = session.notes;
-              content.append(notes);
-            }
-            const remove = document.createElement("button");
-            remove.className = "delete";
-            remove.type = "button";
-            remove.textContent = "Remove";
-            remove.setAttribute("aria-label", `Remove training session: ${title.textContent}`);
-            remove.dataset.removeId = session.id;
-            card.append(content, remove);
-            sessionList.append(card);
-          });
-      }
-
-      async function loadSessions() {
-        try {
-          if (!await DogStorage.requireLogin()) return;
-          const state = await DogStorage.getTrainingState();
-          if (!Array.isArray(state.sessions) || !state.names ||
-              typeof state.names.A !== "string" || typeof state.names.B !== "string") {
-            throw new Error("The server returned data in an unexpected format.");
-          }
-          sessions = state.sessions;
-          names = state.names;
-          updateDogOptions();
-          setControlsEnabled(true);
-          notice.textContent = "";
-          render();
-        } catch (error) {
-          notice.textContent = `Couldn't load training history: ${error.message} Start the app with python server.py.`;
-        }
-      }
-
-      form.addEventListener("submit", async (event) => {
-        event.preventDefault();
-        const activity = activityInput.value === "Other"
-          ? customActivityInput.value.trim()
-          : activityInput.value;
-        if (!activity) {
-          notice.textContent = "Choose an activity or enter your own.";
-          return;
-        }
-        const session = {
-          dog: dogSelect.value,
-          activity,
-          success: successSelect.value,
-          duration_minutes: Number(durationInput.value),
-          notes: notesInput.value.trim()
-        };
-        saveButton.disabled = true;
-        try {
-          const saved = await DogStorage.createTraining(session);
-          sessions.unshift(saved);
-          form.reset();
-          updateActivityField();
-          durationInput.value = "10";
-          notice.textContent = "";
-          render();
-          activityInput.focus();
-        } catch (error) {
-          notice.textContent = `Couldn't save this training session: ${error.message}`;
-        } finally {
-          saveButton.disabled = false;
-        }
-      });
-
-      activityInput.addEventListener("change", updateActivityField);
-
-      sessionList.addEventListener("click", async (event) => {
-        const button = event.target.closest("[data-remove-id]");
-        if (!button) return;
-        button.disabled = true;
-        try {
-          await DogStorage.deleteTraining(button.dataset.removeId);
-          sessions = sessions.filter((session) =>
-            String(session.id) !== button.dataset.removeId
-          );
-          notice.textContent = "";
-          render();
-        } catch (error) {
-          notice.textContent = `Couldn't remove this training session: ${error.message}`;
-          button.disabled = false;
-        }
-      });
-
-      loadSessions();
-    })();
-  </script>
+  <script src="training.js"></script>
 </body>
 </html>

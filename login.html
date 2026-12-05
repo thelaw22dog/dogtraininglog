@@ -99,7 +99,7 @@
       <div class="mark" aria-hidden="true">🐾</div>
       <div>
         <h1>Dog Tracker</h1>
-        <p class="subtitle">Sign in or create a local account.</p>
+        <p class="subtitle">Sign in to your local dog tracker.</p>
       </div>
     </header>
 
@@ -122,29 +122,13 @@
       </form>
     </section>
 
-    <section class="panel" aria-labelledby="register-title">
-      <h2 id="register-title">Create an account</h2>
-      <form id="register-form">
-        <div class="field">
-          <label for="register-username">Username</label>
-          <input id="register-username" name="username" autocomplete="username"
-                 minlength="3" maxlength="32" pattern="[A-Za-z0-9_.\-]{3,32}" required>
-          <p class="hint">Use 3–32 letters, numbers, dots, underscores, or hyphens.</p>
-        </div>
-        <div class="field">
-          <label for="register-password">Password</label>
-          <input id="register-password" name="password" type="password"
-                 autocomplete="new-password" minlength="8" maxlength="128" required>
-          <p class="hint">Use at least 8 characters. Passwords cannot be reset offline.</p>
-        </div>
-        <button type="submit">Create account</button>
-      </form>
-    </section>
+    <p class="hint"><a href="create-account.html">Create an account</a></p>
 
     <p class="privacy">
-      Accounts and records stay in this browser or on this computer; they do not sync.
-      The password is hashed, but local files are not encrypted. Your current records
-      go to the first regular account created; later accounts start empty.
+      GitHub Pages data is stored only in this device's browser; it is not stored on
+      GitHub or synced to other devices. Clearing browser website data or cache may
+      permanently erase your records. Back up your training data weekly from Reports.
+      The local Python version stores data on the computer running the app.
     </p>
   </main>
 
@@ -154,7 +138,6 @@
     (() => {
       const status = document.querySelector("#account-status");
       const loginForm = document.querySelector("#login-form");
-      const registerForm = document.querySelector("#register-form");
 
       async function submitAccount(form, action) {
         const button = form.querySelector("button[type='submit']");
@@ -178,10 +161,6 @@
       loginForm.addEventListener("submit", (event) => {
         event.preventDefault();
         submitAccount(loginForm, "loginAccount");
-      });
-      registerForm.addEventListener("submit", (event) => {
-        event.preventDefault();
-        submitAccount(registerForm, "registerAccount");
       });
 
       async function initialize() {

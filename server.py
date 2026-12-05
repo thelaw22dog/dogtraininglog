@@ -29,10 +29,28 @@ SESSION_LIFETIME_SECONDS = 12 * 60 * 60
 SESSION_COOKIE_NAME = "dog_tracker_session"
 LAN_ACCESS_ENABLED = os.environ.get("DOG_TRACKER_LAN") == "1"
 ACCESS_PIN = "".join(secrets.choice("0123456789") for _ in range(10))
+DEFAULT_INTERACTION_CONTEXTS = [
+    "other dog", "person", "child", "stranger", "cat", "other"
+]
+DEFAULT_TRAINING_ACTIVITIES = [
+    "Sit",
+    "Stay",
+    "Recall / come when called",
+    "Loose-leash walking",
+    "Leave it",
+    "Drop it",
+    "Wait",
+    "Place / mat",
+    "Door manners",
+    "Calm around the other dog",
+    "Crate practice",
+    "Handling / grooming",
+]
 USER_SESSIONS = {}
 USER_SESSIONS_LOCK = threading.Lock()
 STATIC_ASSETS = {
     "/storage.js": ("storage.js", "text/javascript; charset=utf-8"),
+    "/training.js": ("training.js", "text/javascript; charset=utf-8"),
     "/pwa-register.js": ("pwa-register.js", "text/javascript; charset=utf-8"),
     "/service-worker.js": ("service-worker.js", "text/javascript; charset=utf-8"),
     "/manifest.webmanifest": ("manifest.webmanifest", "application/manifest+json; charset=utf-8"),
@@ -86,7 +104,10 @@ def initialize_database():
             """
             CREATE TABLE IF NOT EXISTS events (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
-                dog TEXT NOT NULL CHECK (dog IN ('A', 'B')),
+                dog TEXT NOT NULL,
+                other_dog TEXT NOT NULL,
+                interaction_context TEXT NOT NULL DEFAULT '',
+                comments TEXT NOT NULL DEFAULT '',
                 behavior TEXT NOT NULL CHECK (behavior IN ('friendly', 'aggressive')),
                 timestamp TEXT NOT NULL
             )
@@ -104,7 +125,7 @@ def initialize_database():
             """
             CREATE TABLE IF NOT EXISTS training_sessions (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
-                dog TEXT NOT NULL CHECK (dog IN ('A', 'B', 'both')),
+                dog TEXT NOT NULL,
                 activity TEXT NOT NULL CHECK (length(activity) BETWEEN 1 AND 80),
                 success TEXT NOT NULL CHECK (
                     success IN ('great', 'good', 'practicing', 'difficult')
@@ -126,6 +147,97 @@ def initialize_database():
                 connection.execute(
                     f"ALTER TABLE {table} ADD COLUMN user_id INTEGER REFERENCES users(id)"
                 )
+        event_columns = {
+            row["name"] for row in
+            connection.execute("PRAGMA table_info(events)").fetchall()
+        }
+        if "other_dog" not in event_columns:
+            connection.execute("ALTER TABLE events ADD COLUMN other_dog TEXT")
+            connection.execute(
+                """
+                UPDATE events
+                SET other_dog = CASE dog WHEN 'A' THEN 'B' ELSE 'A' END
+                WHERE other_dog IS NULL
+                """
+            )
+        if "interaction_context" not in event_columns:
+            connection.execute(
+                "ALTER TABLE events ADD COLUMN interaction_context TEXT NOT NULL DEFAULT ''"
+            )
+        if "comments" not in event_columns:
+            connection.execute(
+                "ALTER TABLE events ADD COLUMN comments TEXT NOT NULL DEFAULT ''"
+            )
+        event_schema = connection.execute(
+            "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'events'"
+        ).fetchone()["sql"]
+        if "dog IN ('A', 'B')" in event_schema or \
+                "other_dog IN ('A', 'B')" in event_schema:
+            connection.execute(
+                """
+                CREATE TABLE events_migrated (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    dog TEXT NOT NULL,
+                    other_dog TEXT NOT NULL,
+                    interaction_context TEXT NOT NULL DEFAULT '',
+                    comments TEXT NOT NULL DEFAULT '',
+                    behavior TEXT NOT NULL CHECK (
+                        behavior IN ('friendly', 'aggressive')
+                    ),
+                    timestamp TEXT NOT NULL,
+                    user_id INTEGER REFERENCES users(id)
+                )
+                """
+            )
+            connection.execute(
+                """
+                INSERT INTO events_migrated
+                    (
+                        id, dog, other_dog, interaction_context, comments,
+                        behavior, timestamp, user_id
+                    )
+                SELECT
+                    id, dog, other_dog, interaction_context, comments,
+                    behavior, timestamp, user_id
+                FROM events
+                """
+            )
+            connection.execute("DROP TABLE events")
+            connection.execute("ALTER TABLE events_migrated RENAME TO events")
+        training_schema = connection.execute(
+            "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'training_sessions'"
+        ).fetchone()["sql"]
+        if "dog IN ('A', 'B', 'both')" in training_schema:
+            connection.execute(
+                """
+                CREATE TABLE training_sessions_migrated (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    dog TEXT NOT NULL,
+                    activity TEXT NOT NULL CHECK (length(activity) BETWEEN 1 AND 80),
+                    success TEXT NOT NULL CHECK (
+                        success IN ('great', 'good', 'practicing', 'difficult')
+                    ),
+                    duration_minutes INTEGER NOT NULL CHECK (
+                        duration_minutes BETWEEN 1 AND 600
+                    ),
+                    notes TEXT NOT NULL DEFAULT '' CHECK (length(notes) <= 1000),
+                    timestamp TEXT NOT NULL,
+                    user_id INTEGER REFERENCES users(id)
+                )
+                """
+            )
+            connection.execute(
+                """
+                INSERT INTO training_sessions_migrated
+                    (id, dog, activity, success, duration_minutes, notes, timestamp, user_id)
+                SELECT id, dog, activity, success, duration_minutes, notes, timestamp, user_id
+                FROM training_sessions
+                """
+            )
+            connection.execute("DROP TABLE training_sessions")
+            connection.execute(
+                "ALTER TABLE training_sessions_migrated RENAME TO training_sessions"
+            )
         connection.execute(
             """
             CREATE TABLE IF NOT EXISTS user_settings (
@@ -142,14 +254,136 @@ def initialize_database():
         )
 
 
-def account_names(connection, user_id):
+def account_dogs(connection, user_id):
     settings = dict(connection.execute(
         "SELECT key, value FROM user_settings WHERE user_id = ?", (user_id,)
     ).fetchall())
-    return {
-        "A": settings.get("dog_a_name", "Dog A"),
-        "B": settings.get("dog_b_name", "Dog B"),
-    }
+    if "dogs" not in settings:
+        return [
+            {"id": "A", "name": settings.get("dog_a_name", "Dog A"), "active": True},
+            {"id": "B", "name": settings.get("dog_b_name", "Dog B"), "active": True},
+        ]
+    dogs = json.loads(settings["dogs"])
+    if not isinstance(dogs, list):
+        raise ValueError("Saved dog settings are invalid.")
+    return dogs
+
+
+def account_names(connection, user_id):
+    return dog_names(account_dogs(connection, user_id))
+
+
+def normalize_interaction_contexts(contexts):
+    if not isinstance(contexts, list) or not 1 <= len(contexts) <= 30:
+        raise ValueError("Provide between 1 and 30 interaction choices.")
+    normalized = []
+    seen = set()
+    for context in contexts:
+        if not isinstance(context, str) or not context.strip() or len(context.strip()) > 40:
+            raise ValueError("Each interaction choice must contain 1 to 40 characters.")
+        context = context.strip()
+        key = context.casefold()
+        if key in seen:
+            raise ValueError("Interaction choices must be unique.")
+        seen.add(key)
+        normalized.append(context)
+    return normalized
+
+
+def account_interaction_contexts(connection, user_id):
+    row = connection.execute(
+        "SELECT value FROM user_settings WHERE user_id = ? AND key = 'interaction_contexts'",
+        (user_id,),
+    ).fetchone()
+    if row is None:
+        return list(DEFAULT_INTERACTION_CONTEXTS)
+    try:
+        return normalize_interaction_contexts(json.loads(row["value"]))
+    except (TypeError, json.JSONDecodeError, ValueError) as error:
+        raise ValueError(f"Saved interaction choices are invalid: {error}") from error
+
+
+def normalize_training_activities(activities):
+    if not isinstance(activities, list) or len(activities) > 30:
+        raise ValueError("Provide no more than 30 training activities.")
+    normalized = []
+    seen = set()
+    for activity in activities:
+        if (
+            not isinstance(activity, str)
+            or not activity.strip()
+            or len(activity.strip()) > 80
+        ):
+            raise ValueError("Each training activity must contain 1 to 80 characters.")
+        activity = activity.strip()
+        key = activity.casefold()
+        if key == "other":
+            raise ValueError("“Other” is reserved for custom activities.")
+        if key in seen:
+            raise ValueError("Training activities must be unique.")
+        seen.add(key)
+        normalized.append(activity)
+    return normalized
+
+
+def account_training_activities(connection, user_id):
+    row = connection.execute(
+        "SELECT value FROM user_settings WHERE user_id = ? AND key = 'training_activities'",
+        (user_id,),
+    ).fetchone()
+    if row is None:
+        return list(DEFAULT_TRAINING_ACTIVITIES)
+    try:
+        return normalize_training_activities(json.loads(row["value"]))
+    except (TypeError, json.JSONDecodeError, ValueError) as error:
+        raise ValueError(f"Saved training activities are invalid: {error}") from error
+
+
+def dog_names(dogs):
+    return {dog["id"]: dog["name"] for dog in dogs}
+
+
+def active_dog_ids(dogs):
+    return {dog["id"] for dog in dogs if dog["active"]}
+
+
+def training_dog_names(dog, names):
+    dog_ids = ["A", "B"] if dog == "both" else dog.split("|")
+    return " and ".join(names.get(dog_id, dog_id) for dog_id in dog_ids)
+
+
+def normalize_dogs(value):
+    if not isinstance(value, list):
+        raise ValueError("Provide the dog names to save.")
+    dogs = []
+    seen_ids = set()
+    for dog in value:
+        if not isinstance(dog, dict):
+            raise ValueError("Each dog needs an ID, a name, and an active status.")
+        dog_id = dog.get("id")
+        name = dog.get("name")
+        active = dog.get("active")
+        if not isinstance(dog_id, str) or not re.fullmatch(
+            r"[A-Za-z0-9_-]{1,80}", dog_id
+        ) or dog_id in seen_ids:
+            raise ValueError("Dog IDs must be unique and use letters, numbers, underscores, or hyphens.")
+        if not isinstance(name, str) or not 1 <= len(name.strip()) <= 40:
+            raise ValueError("Enter a dog name of 1 to 40 characters.")
+        if not isinstance(active, bool):
+            raise ValueError("Each dog needs an active or removed status.")
+        dogs.append({"id": dog_id, "name": name.strip(), "active": active})
+        seen_ids.add(dog_id)
+    active_ids = {dog["id"] for dog in dogs if dog["active"]}
+    if (
+        not 1 <= len(active_ids) <= 4
+        or "A" not in active_ids
+        or "B" not in seen_ids
+    ):
+        raise ValueError(
+            "Keep Dog A active and retain Dog B in saved history, "
+            "with no more than four active dogs."
+        )
+    return dogs
 
 
 def revoke_user_sessions(user_id):
@@ -280,6 +514,20 @@ class TrackerHandler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def serve_settings(self):
+        try:
+            body = (APP_DIR / "settings.html").read_bytes()
+        except OSError as error:
+            print(f"Unable to read settings.html: {error}", flush=True)
+            self.send_json(500, {"error": "Unable to load the settings page."})
+            return
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(body)
+
     def read_json(self):
         try:
             length = int(self.headers.get("Content-Length", "0"))
@@ -312,7 +560,7 @@ class TrackerHandler(BaseHTTPRequestHandler):
                 return
             self.serve_admin()
         elif request.path in ("/", "/index.html", "/training", "/training.html",
-                              "/reports", "/reports.html"):
+                              "/reports", "/reports.html", "/settings", "/settings.html"):
             if self.session_user_id() is None:
                 self.redirect_to_login()
                 return
@@ -322,6 +570,8 @@ class TrackerHandler(BaseHTTPRequestHandler):
                 self.serve_index()
             elif request.path in ("/training", "/training.html"):
                 self.serve_training()
+            elif request.path in ("/settings", "/settings.html"):
+                self.serve_settings()
             else:
                 self.serve_reports()
         elif request.path == "/api/state":
@@ -373,6 +623,10 @@ class TrackerHandler(BaseHTTPRequestHandler):
             self.create_event()
         elif request.path == "/api/names":
             self.update_names()
+        elif request.path == "/api/interaction-contexts":
+            self.update_interaction_contexts()
+        elif request.path == "/api/training-activities":
+            self.update_training_activities()
         elif request.path == "/api/training":
             self.create_training()
         else:
@@ -522,6 +776,14 @@ class TrackerHandler(BaseHTTPRequestHandler):
                     (
                         (user_id, "dog_a_name", names[0]),
                         (user_id, "dog_b_name", names[1]),
+                        (
+                            user_id,
+                            "dogs",
+                            json.dumps([
+                                {"id": "A", "name": names[0], "active": True},
+                                {"id": "B", "name": names[1], "active": True},
+                            ]),
+                        ),
                     ),
                 )
         except sqlite3.IntegrityError:
@@ -752,13 +1014,19 @@ class TrackerHandler(BaseHTTPRequestHandler):
             with database_connection() as connection:
                 rows = connection.execute(
                     """
-                    SELECT id, dog, behavior, timestamp FROM events
+                    SELECT
+                        id, dog, other_dog, interaction_context, comments,
+                        behavior, timestamp
+                    FROM events
                     WHERE user_id = ? ORDER BY timestamp DESC, id DESC
                     """,
                     (self.user_id,),
                 ).fetchall()
                 names = account_names(connection, self.user_id)
-        except sqlite3.Error as error:
+                dogs = account_dogs(connection, self.user_id)
+                interaction_contexts = account_interaction_contexts(connection, self.user_id)
+                training_activities = account_training_activities(connection, self.user_id)
+        except (sqlite3.Error, ValueError) as error:
             print(f"Unable to read tracker database: {error}", flush=True)
             self.send_json(500, {"error": "Unable to read saved tracker data."})
             return
@@ -766,6 +1034,9 @@ class TrackerHandler(BaseHTTPRequestHandler):
         payload = {
             "events": [dict(row) for row in rows],
             "names": names,
+            "dogs": dogs,
+            "interaction_contexts": interaction_contexts,
+            "training_activities": training_activities,
         }
         self.send_json(200, payload)
 
@@ -782,13 +1053,17 @@ class TrackerHandler(BaseHTTPRequestHandler):
                     (self.user_id,),
                 ).fetchall()
                 names = account_names(connection, self.user_id)
-        except sqlite3.Error as error:
+                dogs = account_dogs(connection, self.user_id)
+                training_activities = account_training_activities(connection, self.user_id)
+        except (sqlite3.Error, ValueError) as error:
             print(f"Unable to read training sessions: {error}", flush=True)
             self.send_json(500, {"error": "Unable to read saved training sessions."})
             return
         self.send_json(200, {
             "sessions": [dict(row) for row in rows],
             "names": names,
+            "dogs": dogs,
+            "training_activities": training_activities,
         })
 
     def export_backup(self):
@@ -796,7 +1071,10 @@ class TrackerHandler(BaseHTTPRequestHandler):
             with database_connection() as connection:
                 events = connection.execute(
                     """
-                    SELECT id, dog, behavior, timestamp FROM events
+                    SELECT
+                        id, dog, other_dog, interaction_context, comments,
+                        behavior, timestamp
+                    FROM events
                     WHERE user_id = ? ORDER BY id
                     """,
                     (self.user_id,),
@@ -810,15 +1088,21 @@ class TrackerHandler(BaseHTTPRequestHandler):
                     (self.user_id,),
                 ).fetchall()
                 names = account_names(connection, self.user_id)
-        except sqlite3.Error as error:
+                dogs = account_dogs(connection, self.user_id)
+                interaction_contexts = account_interaction_contexts(connection, self.user_id)
+                training_activities = account_training_activities(connection, self.user_id)
+        except (sqlite3.Error, ValueError) as error:
             print(f"Unable to export tracker backup: {error}", flush=True)
             self.send_json(500, {"error": "Unable to export the data backup."})
             return
 
         payload = {
-            "version": 1,
+            "version": 5,
             "exported_at": datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z"),
             "names": names,
+            "dogs": dogs,
+            "interaction_contexts": interaction_contexts,
+            "training_activities": training_activities,
             "events": [dict(row) for row in events],
             "training_sessions": [dict(row) for row in sessions],
         }
@@ -865,11 +1149,7 @@ class TrackerHandler(BaseHTTPRequestHandler):
         if not rows:
             lines.append("No training sessions have been logged yet.")
         for index, row in enumerate(rows):
-            dog_label = (
-                f"{names['A']} and {names['B']}"
-                if row["dog"] == "both"
-                else names["A"] if row["dog"] == "A" else names["B"]
-            )
+            dog_label = training_dog_names(row["dog"], names)
             timestamp = datetime.fromisoformat(
                 row["timestamp"].replace("Z", "+00:00")
             ).astimezone().strftime("%Y-%m-%d %I:%M %p %Z")
@@ -946,11 +1226,7 @@ class TrackerHandler(BaseHTTPRequestHandler):
         if not rows:
             lines.append("No training sessions were logged for this date.")
         for index, row in enumerate(rows):
-            dog_label = (
-                f"{names['A']} and {names['B']}"
-                if row["dog"] == "both"
-                else names["A"] if row["dog"] == "A" else names["B"]
-            )
+            dog_label = training_dog_names(row["dog"], names)
             timestamp = datetime.fromisoformat(
                 row["timestamp"].replace("Z", "+00:00")
             ).astimezone().strftime("%Y-%m-%d %I:%M %p %Z")
@@ -982,9 +1258,52 @@ class TrackerHandler(BaseHTTPRequestHandler):
         except ValueError as error:
             self.send_json(400, {"error": str(error)})
             return
-        if not isinstance(payload, dict) or payload.get("dog") not in ("A", "B") or \
+        if not isinstance(payload, dict):
+            self.send_json(400, {"error": "Provide the interaction details."})
+            return
+        dog = payload.get("dog")
+        other_dog = payload.get("other_dog")
+        interaction_context = payload.get("interaction_context")
+        comments = payload.get("comments", "")
+        if not isinstance(dog, str) or \
                 payload.get("behavior") not in ("friendly", "aggressive"):
-            self.send_json(400, {"error": "Choose a valid dog and behavior."})
+            self.send_json(400, {"error": "Choose a dog and a valid behavior."})
+            return
+        if not isinstance(comments, str) or len(comments) > 1000:
+            self.send_json(400, {"error": "Comments must be 1000 characters or fewer."})
+            return
+        comments = comments.strip()
+        if interaction_context is not None:
+            if not isinstance(interaction_context, str) or not interaction_context:
+                self.send_json(400, {"error": "Choose a valid interaction choice."})
+                return
+            try:
+                with database_connection() as connection:
+                    contexts = account_interaction_contexts(connection, self.user_id)
+            except (sqlite3.Error, ValueError) as error:
+                print(f"Unable to check interaction choices: {error}", flush=True)
+                self.send_json(500, {"error": "Unable to verify the interaction choice."})
+                return
+            if interaction_context not in contexts:
+                self.send_json(400, {"error": "Choose an interaction choice from Settings."})
+                return
+            other_dog = ""
+        else:
+            if other_dog is None and dog in ("A", "B"):
+                other_dog = "B" if dog == "A" else "A"
+            if not isinstance(other_dog, str) or dog == other_dog:
+                self.send_json(400, {"error": "Choose two different dogs for this interaction."})
+                return
+            interaction_context = ""
+        try:
+            with database_connection() as connection:
+                active_ids = active_dog_ids(account_dogs(connection, self.user_id))
+        except (sqlite3.Error, ValueError) as error:
+            print(f"Unable to check active dogs: {error}", flush=True)
+            self.send_json(500, {"error": "Unable to verify the selected dogs."})
+            return
+        if dog not in active_ids or (other_dog and other_dog not in active_ids):
+            self.send_json(400, {"error": "Choose an active dog for this interaction."})
             return
 
         timestamp = datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
@@ -992,10 +1311,15 @@ class TrackerHandler(BaseHTTPRequestHandler):
             with database_connection() as connection:
                 cursor = connection.execute(
                     """
-                    INSERT INTO events (user_id, dog, behavior, timestamp)
-                    VALUES (?, ?, ?, ?)
+                    INSERT INTO events (
+                        user_id, dog, other_dog, interaction_context, comments,
+                        behavior, timestamp
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?)
                     """,
-                    (self.user_id, payload["dog"], payload["behavior"], timestamp),
+                    (
+                        self.user_id, dog, other_dog, interaction_context, comments,
+                        payload["behavior"], timestamp,
+                    ),
                 )
                 event_id = cursor.lastrowid
         except sqlite3.Error as error:
@@ -1004,10 +1328,75 @@ class TrackerHandler(BaseHTTPRequestHandler):
             return
         self.send_json(201, {
             "id": event_id,
-            "dog": payload["dog"],
+            "dog": dog,
+            "other_dog": other_dog,
+            "interaction_context": interaction_context,
+            "comments": comments,
             "behavior": payload["behavior"],
             "timestamp": timestamp,
         })
+
+    def update_interaction_contexts(self):
+        try:
+            payload = self.read_json()
+        except ValueError as error:
+            self.send_json(400, {"error": str(error)})
+            return
+        if not isinstance(payload, dict):
+            self.send_json(400, {"error": "Provide the interaction choices to save."})
+            return
+        try:
+            contexts = normalize_interaction_contexts(payload.get("interaction_contexts"))
+        except ValueError as error:
+            self.send_json(400, {"error": str(error)})
+            return
+
+        try:
+            with database_connection() as connection:
+                connection.execute(
+                    """
+                    INSERT INTO user_settings (user_id, key, value)
+                    VALUES (?, 'interaction_contexts', ?)
+                    ON CONFLICT(user_id, key) DO UPDATE SET value = excluded.value
+                    """,
+                    (self.user_id, json.dumps(contexts)),
+                )
+        except sqlite3.Error as error:
+            print(f"Unable to save interaction choices: {error}", flush=True)
+            self.send_json(500, {"error": "Unable to save interaction choices."})
+            return
+        self.send_json(200, {"interaction_contexts": contexts})
+
+    def update_training_activities(self):
+        try:
+            payload = self.read_json()
+        except ValueError as error:
+            self.send_json(400, {"error": str(error)})
+            return
+        if not isinstance(payload, dict):
+            self.send_json(400, {"error": "Provide the training activities to save."})
+            return
+        try:
+            activities = normalize_training_activities(payload.get("training_activities"))
+        except ValueError as error:
+            self.send_json(400, {"error": str(error)})
+            return
+
+        try:
+            with database_connection() as connection:
+                connection.execute(
+                    """
+                    INSERT INTO user_settings (user_id, key, value)
+                    VALUES (?, 'training_activities', ?)
+                    ON CONFLICT(user_id, key) DO UPDATE SET value = excluded.value
+                    """,
+                    (self.user_id, json.dumps(activities)),
+                )
+        except sqlite3.Error as error:
+            print(f"Unable to save training activities: {error}", flush=True)
+            self.send_json(500, {"error": "Unable to save training activities."})
+            return
+        self.send_json(200, {"training_activities": activities})
 
     def update_names(self):
         try:
@@ -1016,34 +1405,50 @@ class TrackerHandler(BaseHTTPRequestHandler):
             self.send_json(400, {"error": str(error)})
             return
         if not isinstance(payload, dict):
-            self.send_json(400, {"error": "Provide a name for each dog."})
+            self.send_json(400, {"error": "Provide the dog names to save."})
             return
 
-        names = {
-            "A": payload.get("A", "").strip() if isinstance(payload.get("A"), str) else "",
-            "B": payload.get("B", "").strip() if isinstance(payload.get("B"), str) else "",
-        }
-        if not names["A"] or not names["B"] or any(len(name) > 40 for name in names.values()):
-            self.send_json(400, {"error": "Enter a name of 1 to 40 characters for each dog."})
+        try:
+            if isinstance(payload.get("dogs"), list):
+                dogs = normalize_dogs(payload["dogs"])
+            else:
+                with database_connection() as connection:
+                    dogs = account_dogs(connection, self.user_id)
+                for dog in dogs:
+                    key = dog["id"]
+                    if key in ("A", "B") and isinstance(payload.get(key), str):
+                        dog["name"] = payload[key]
+                dogs = normalize_dogs(dogs)
+        except ValueError as error:
+            self.send_json(400, {"error": str(error)})
             return
 
         try:
             with database_connection() as connection:
+                connection.execute(
+                    """
+                    INSERT INTO user_settings (user_id, key, value) VALUES (?, 'dogs', ?)
+                    ON CONFLICT(user_id, key) DO UPDATE SET value = excluded.value
+                    """,
+                    (self.user_id, json.dumps(dogs)),
+                )
                 connection.executemany(
                     """
                     INSERT INTO user_settings (user_id, key, value) VALUES (?, ?, ?)
                     ON CONFLICT(user_id, key) DO UPDATE SET value = excluded.value
                     """,
                     (
-                        (self.user_id, "dog_a_name", names["A"]),
-                        (self.user_id, "dog_b_name", names["B"]),
+                        (self.user_id, f"dog_{dog_id.lower()}_name", next(
+                            dog["name"] for dog in dogs if dog["id"] == dog_id
+                        ))
+                        for dog_id in ("A", "B")
                     ),
                 )
         except sqlite3.Error as error:
             print(f"Unable to save dog names: {error}", flush=True)
             self.send_json(500, {"error": "Unable to save dog names."})
             return
-        self.send_json(200, {"names": names})
+        self.send_json(200, {"names": dog_names(dogs), "dogs": dogs})
 
     def create_training(self):
         try:
@@ -1061,8 +1466,18 @@ class TrackerHandler(BaseHTTPRequestHandler):
         success = payload.get("success")
         duration = payload.get("duration_minutes")
         notes = payload.get("notes", "")
-        if dog not in ("A", "B", "both"):
-            self.send_json(400, {"error": "Choose Dog A, Dog B, or both dogs."})
+        try:
+            with database_connection() as connection:
+                active_ids = active_dog_ids(account_dogs(connection, self.user_id))
+        except sqlite3.Error as error:
+            print(f"Unable to check active dogs: {error}", flush=True)
+            self.send_json(500, {"error": "Unable to verify the selected dog."})
+            return
+        if not (
+            dog == "both" and {"A", "B"}.issubset(active_ids) or
+            isinstance(dog, str) and dog in active_ids
+        ):
+            self.send_json(400, {"error": "Choose an active dog for this training session."})
             return
         if not isinstance(activity, str) or not 1 <= len(activity.strip()) <= 80:
             self.send_json(400, {"error": "Enter a training activity of 1 to 80 characters."})
@@ -1149,7 +1564,9 @@ class TrackerHandler(BaseHTTPRequestHandler):
             with database_connection() as connection:
                 rows = connection.execute(
                     """
-                    SELECT dog, behavior, timestamp FROM events
+                    SELECT
+                        dog, other_dog, interaction_context, comments, behavior, timestamp
+                    FROM events
                     WHERE user_id = ? AND timestamp >= ? AND timestamp < ?
                     ORDER BY events.timestamp ASC, events.id ASC
                     """,
@@ -1176,15 +1593,24 @@ class TrackerHandler(BaseHTTPRequestHandler):
         if not rows:
             lines.append("No interactions were logged for this date.")
         for index, row in enumerate(rows):
-            other_key = "B" if row["dog"] == "A" else "A"
             timestamp = datetime.fromisoformat(
                 row["timestamp"].replace("Z", "+00:00")
             ).astimezone().strftime("%Y-%m-%d %I:%M %p %Z")
+            description = (
+                f"{names[row['dog']]} had a {row['behavior']} interaction "
+                f"with {row['interaction_context']}"
+                if row["interaction_context"]
+                else f"{names[row['dog']]} was {row['behavior']} toward {names[row['other_dog']]}"
+            )
             lines.extend((
                 f"{index + 1}. {timestamp}",
-                f"   {names[row['dog']]} was {row['behavior']} toward {names[other_key]}",
-                "",
+                f"   {description}",
             ))
+            if row["comments"]:
+                comment_lines = row["comments"].splitlines()
+                lines.append(f"   Comments: {comment_lines[0]}")
+                lines.extend(f"      {line}" for line in comment_lines[1:])
+            lines.append("")
         body = ("\n".join(lines).rstrip() + "\n").encode("utf-8")
         filename = f"dog-relationship-{report_date.isoformat()}.txt"
         self.send_response(200)

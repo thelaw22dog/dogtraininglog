@@ -1,6 +1,6 @@
 {
   "id": "./index.html",
-  "name": "Dog Relationship Tracker",
+  "name": "Dog Relationship and Training Tracker",
   "short_name": "Dog Tracker",
   "description": "Track dog relationships and training sessions on this device.",
   "start_url": "./index.html",
