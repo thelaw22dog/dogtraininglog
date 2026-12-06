@@ -48,7 +48,7 @@ The app includes a Progressive Web App (PWA) shell and stores local accounts and
 ### Publish with GitHub Pages
 
 1. Create a GitHub repository. Before uploading, make sure `dogrelationships.sqlite3` and any exported data backups are excluded; they contain your private records. The `.gitignore` in this folder excludes SQLite database files when using Git, but also check carefully if uploading files through GitHub's website.
-2. Upload the static app files to the repository root: `index.html`, `training.html`, `training.js`, `settings.html`, `reports.html`, `login.html`, `create-account.html`, `storage.js`, `pwa-register.js`, `service-worker.js`, `manifest.webmanifest`, `icon.svg`, and `apple-touch-icon.png`. Do not upload `dogrelationships.sqlite3`.
+2. Upload the static app files to the repository root: `index.html`, `training.html`, `training.js`, `settings.html`, `reports.html`, `login.html`, `create-account.html`, `user-agreement.html`, `storage.js`, `pwa-register.js`, `service-worker.js`, `manifest.webmanifest`, `icon.svg`, and `apple-touch-icon.png`. Do not upload `dogrelationships.sqlite3`.
 3. In the repository, open **Settings > Pages**, choose **Deploy from a branch**, select the `main` branch and `/(root)` folder, then save.
 4. Once GitHub Pages shows the site URL, open it in Safari on the iPhone, tap **Share**, then **Add to Home Screen**.
 5. Open the installed app once while online. After the pages have loaded, the app shell can open offline. On each device, use its Reports page to download or restore a JSON backup.

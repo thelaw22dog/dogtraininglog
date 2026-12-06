@@ -89,6 +89,23 @@
     }
     button:disabled { cursor: wait; opacity: .6; }
     .hint { margin: -2px 0 0; font-size: 11px; }
+    .agreement {
+      display: flex;
+      align-items: flex-start;
+      gap: 9px;
+      color: #53645a;
+      font-size: 12px;
+      font-weight: 400;
+      line-height: 1.5;
+    }
+    .agreement input {
+      width: 18px;
+      min-height: 18px;
+      flex: 0 0 auto;
+      margin: 1px 0 0;
+      accent-color: var(--green);
+    }
+    .agreement-link { margin: -6px 0 0; font-size: 12px; }
     .status { min-height: 20px; margin: 10px 0; color: var(--red); font-size: 13px; }
     .privacy { margin: 0; text-align: center; font-size: 11px; }
     a { color: var(--green); }
@@ -121,6 +138,15 @@
                  autocomplete="new-password" minlength="8" maxlength="128" required>
           <p class="hint">Use at least 8 characters. Passwords cannot be reset offline.</p>
         </div>
+        <label class="agreement" for="register-agreement">
+          <input id="register-agreement" name="agreement" type="checkbox" required>
+          <span>
+            I have read and agree to the User Agreement, including that my records are
+            stored locally, do not sync or back up automatically, and may be permanently
+            lost if browser data is cleared or the device is lost.
+          </span>
+        </label>
+        <p class="agreement-link"><a href="user-agreement.html">Read the User Agreement</a></p>
         <button type="submit">Create account</button>
       </form>
     </section>
@@ -138,9 +164,15 @@
     (() => {
       const status = document.querySelector("#account-status");
       const registerForm = document.querySelector("#register-form");
+      const agreement = document.querySelector("#register-agreement");
 
       registerForm.addEventListener("submit", async (event) => {
         event.preventDefault();
+        if (!agreement.checked) {
+          status.textContent = "Accept the data storage agreement before creating an account.";
+          agreement.focus();
+          return;
+        }
         const button = registerForm.querySelector("button[type='submit']");
         const values = new FormData(registerForm);
         button.disabled = true;

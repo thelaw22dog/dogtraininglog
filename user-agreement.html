@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f6f5f0">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <title>User Agreement | Dog Tracker</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: "Segoe UI", sans-serif;
+      color: #23332d;
+      background: #f6f5f0;
+      font-synthesis: none;
+      --muted: #718078;
+      --line: #e4e6df;
+      --green: #356b52;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      min-width: 320px;
+      min-height: 100vh;
+      margin: 0;
+      padding: 28px 16px;
+      background: radial-gradient(ellipse at 12% 0%, #e8eee5 0, transparent 35%), #f6f5f0;
+    }
+    main { width: min(100%, 720px); margin: 0 auto; }
+    header { display: flex; align-items: center; gap: 14px; margin-bottom: 18px; }
+    .mark {
+      display: grid;
+      width: 48px;
+      height: 48px;
+      flex: 0 0 auto;
+      place-items: center;
+      border-radius: 16px;
+      background: #dce9dc;
+      color: var(--green);
+      font-size: 24px;
+    }
+    h1 { margin: 0 0 4px; font-size: clamp(22px, 4vw, 29px); letter-spacing: -.03em; }
+    .subtitle { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.5; }
+    article {
+      padding: 24px;
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      background: #fff;
+      box-shadow: 0 12px 35px #26352b0a;
+      line-height: 1.65;
+    }
+    h2 { margin: 0 0 14px; font-size: 19px; }
+    article p { margin: 0 0 14px; }
+    article p:last-child { margin-bottom: 0; }
+    .return { margin: 18px 0 0; font-size: 13px; }
+    a { color: var(--green); }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <div class="mark" aria-hidden="true">🐾</div>
+      <div>
+        <h1>Dog Tracker</h1>
+        <p class="subtitle">User Agreement</p>
+      </div>
+    </header>
+
+    <article aria-labelledby="disclaimer-heading">
+      <h2 id="disclaimer-heading">Disclaimer</h2>
+      <p>The Dog Tracker Account website is provided for personal dog training recordkeeping and informational purposes only. The information entered, stored, or displayed within this application is intended solely to assist users in tracking training activities, progress, notes, and related dog management data.</p>
+      <p>This website does not provide veterinary, medical, behavioral, legal, or professional training advice. Users should consult qualified professionals regarding their dog's health, behavior, training, or welfare when appropriate.</p>
+      <p>While reasonable efforts may be made to maintain the accuracy and availability of this website, no guarantees are made regarding the completeness, reliability, security, or uninterrupted operation of the service. Users are responsible for verifying their own records and maintaining backup copies of important information.</p>
+      <p>By using this website, you acknowledge that all use is at your own risk. The website owner shall not be liable for any loss, damage, injury, or other consequences arising from the use of, inability to use, or reliance upon information contained within this application.</p>
+      <p>Use of this website constitutes acceptance of this disclaimer and any applicable terms of use and privacy policies.</p>
+    </article>
+
+    <p class="return"><a href="create-account.html">Return to account creation</a></p>
+  </main>
+</body>
+</html>

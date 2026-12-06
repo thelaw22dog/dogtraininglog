@@ -1,4 +1,4 @@
-const CACHE_NAME = "dog-relationship-tracker-v21";
+const CACHE_NAME = "dog-relationship-tracker-v22";
 const APP_SHELL = [
   "./index.html",
   "./training.html",
@@ -6,6 +6,7 @@ const APP_SHELL = [
   "./reports.html",
   "./login.html",
   "./create-account.html",
+  "./user-agreement.html",
   "./settings.html",
   "./storage.js",
   "./pwa-register.js",
